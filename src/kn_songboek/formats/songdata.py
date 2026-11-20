@@ -117,9 +117,7 @@ PMT_MEMORY = {0xAFC0: 0x750, 0xA840: 0x700}        # payload size -> memory size
 SONG_BANKS = 3
 
 
-def read_pmt(payload: bytes) -> List[PanelBank]:
-    """The banks of a panel memory file: 3 for one SD song; a diskette's full set has more (13 on the
-    Top Trax disks) in the same layout."""
+def _pmt_memory_size(payload: bytes) -> int:
     mem = PMT_MEMORY.get(len(payload))
     if mem is None and payload[:1] in (b"J", b"I"):
         m = 0x750 if payload[:1] == b"J" else 0x700
@@ -127,6 +125,68 @@ def read_pmt(payload: bytes) -> List[PanelBank]:
             mem = m
     if mem is None or payload[1:4] != b"K \0":
         raise FormatError("not a panel memory file (%d bytes)" % len(payload))
+    return mem
+
+
+def pmt_memory_blocks(payload: bytes) -> List[Tuple[str, str, int, Dict[int, bytes], bytes]]:
+    """Every panel memory of a PMT as (bank label, bank name, button 1..8, {tag: block data}, its raw
+    bytes): the blocks as they are, for comparing two songs setting by setting (core/compare.py)."""
+    mem = _pmt_memory_size(payload)
+    stride = 0x10 + 8 * mem
+    out = []
+    for b in range((len(payload) - 0x10) // stride):
+        base = 0x10 + b * stride
+        for m in range(8):
+            o = base + 0x10 + m * mem
+            out.append((bank_label(b + 1), _text(payload[base:base + 16]), m + 1,
+                        dict(blocks(payload, o, o + mem)), payload[o:o + mem]))
+    return out
+
+
+LSW_MEMORY = 0x20                  # a song's LSW: its panel memory blocks start here (seen on the real card)
+
+
+def lsw_blocks(part: bytes) -> Optional[Dict[int, bytes]]:
+    """The panel memory in the first part of a song's LSW file, as {tag: block data}: the panel as the
+    song brings it when chosen (tempo, sounds, rhythm ...). None when it is not laid out that way."""
+    try:
+        found = dict(blocks(part, LSW_MEMORY))
+    except FormatError:
+        return None
+    return found if found and part[LSW_MEMORY:LSW_MEMORY + 1] == b"\x40" else None
+
+
+def lsw_tempo(raw: bytes) -> Optional[int]:
+    """The tempo the panel gets when the song is chosen (from a whole LSW file), or None."""
+    from . import container
+    try:
+        found = lsw_blocks(container.parse(raw, "LSW").parts[0])
+    except Exception:                  # an odd file: no tempo, never an error
+        return None
+    return block_tempo(found.get(0x42, b"")) if found else None
+
+
+def memory_summary(found: Dict[int, bytes]) -> PanelMemory:
+    """Name, tempo, chord mode, rhythm and the three sounds of one panel memory's blocks."""
+    pm = PanelMemory(0, "")
+    for tag, data in found.items():
+        if tag == 0x40:
+            pm.name = _text(data[:16])
+        elif tag == 0x42:
+            pm.tempo = block_tempo(data)
+            pm.chord = data[3] & 0x0F if len(data) > 3 else None
+            pm.rhythm = data[0] | data[1] << 8 | data[2] << 16 if len(data) > 2 else None
+        elif tag in PARTS and len(data) >= 4:
+            pm.sounds.append(PartSound(PARTS[tag], data[0] & 0x7F, data[1], data[2], data[3] & 0x7F))
+    pm.sounds.sort(key=lambda s: "R1 R2 L".split().index(s.part))
+    pm.settings = panelsettings.settings(found)
+    return pm
+
+
+def read_pmt(payload: bytes) -> List[PanelBank]:
+    """The banks of a panel memory file: 3 for one SD song; a diskette's full set has more (13 on the
+    Top Trax disks) in the same layout."""
+    mem = _pmt_memory_size(payload)
     stride = 0x10 + 8 * mem
     banks = []
     for b in range((len(payload) - 0x10) // stride):

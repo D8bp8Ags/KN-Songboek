@@ -13,6 +13,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QPixmap,
+    QTextDocument,
 )
 from PySide6.QtWidgets import (
     QFrame,
@@ -85,7 +86,7 @@ class InfoPanel(QFrame):
     picture and the files. The details are read a moment after the click, so arrowing through a
     folder stays quick. Folded sections, the chosen view and bank stay as they are for the next song."""
 
-    SECTIONS = ("banks", "recording", "styles", "pads", "sounds", "picture", "files", "errors")
+    SECTIONS = ("versions", "banks", "recording", "styles", "pads", "sounds", "picture", "files", "errors")
 
     def __init__(self, win: "MainWindow"):
         super().__init__(win)
@@ -133,6 +134,7 @@ class InfoPanel(QFrame):
         for key in self.SECTIONS:
             self.sections[key] = self._section(body, key)
         self._build_banks()
+        self.sections["versions"]["text"].linkActivated.connect(self._version_link)
         self.lay.addStretch(1)
         self.slot = None
         self.timer = QTimer(self)
@@ -334,6 +336,70 @@ class InfoPanel(QFrame):
         if slot is not None:
             self.timer.start()
 
+    def show_library_song(self, info) -> None:
+        """A song chosen in the library: its facts, and per other version with the same name a table of
+        what differs (this one | that one, yellow), the unknown in orange, and a link to that version."""
+        t = self.win.presenter.t
+        self.slot = None
+        self.data = None
+        self.timer.stop()
+        self._hide_sections()
+        self._show_renamed(None)
+        if info is None:
+            self.title.setText("")
+            self.grid.setText("")
+            return
+        self.title.setText(info["name"])
+        self.grid.setText("<table cellspacing=0 cellpadding=3>%s</table>" % "".join(
+            "<tr><td style='color:gray; padding-right:10px'>%s</td><td>%s</td></tr>" % (
+                escape(a), escape(b).replace("\n", "<br>")) for a, b in info["rows"]))
+        if info["versions"]:
+            s = self.sections["versions"]
+            s["head"].setText(t("sec_versions"))
+            s["text"].setOpenExternalLinks(False)
+            tables = "".join(self._version_html(v) for v in info["versions"])
+            self._text("versions", tables + "<p style='color:%s'>%s</p>" % (
+                style.colours()["muted"], escape(t("cmp_legend"))), str(len(info["versions"])))
+            doc = QTextDocument()                       # the tables never wrap: the panel is as wide as they are
+            doc.setDefaultFont(s["text"].font())
+            doc.setHtml(tables)
+            s["text"].setMinimumWidth(min(int(doc.idealWidth()) + style.px(8), style.px(340)))
+        self._fit_width()
+
+    def _version_link(self, href: str) -> None:
+        """"Laat die versie zien": choose that version in the library list."""
+        if href.startswith("show:"):
+            self.win.library_panel.show_song(int(href[5:]))
+
+    def _version_html(self, v: dict) -> str:
+        t, c = self.win.presenter.t, style.colours()
+        cell = "<td style='background:%s; color:%s; padding:3px 8px'>%%s</td>" % (c["draft_bg"], c["draft_text"])
+        out = ["<p style='margin-top:8px'><b>%s</b></p>" % escape(t("cmp_other_head", where=v["where"]))]
+        if v["other_song"]:
+            out.append("<p style='color:%s'>%s</p>" % (c["warn"], escape(t("cmp_other_song"))))
+        if v["same"]:
+            out.append("<p>%s</p>" % escape(t("cmp_same")))
+        else:
+            # two columns (this one | that one) under each setting's name: fits the narrow panel
+            rows = ["<tr><td style='color:%s; padding:3px 8px 3px 0'>%s</td><td style='color:%s; padding:3px 8px'>"
+                    "%s</td></tr>" % (c["muted"], escape(t("cmp_this")), c["muted"], escape(v["column"]))]
+            for head, items in v["groups"]:
+                rows.append("<tr><td colspan=2 style='padding-top:8px'><b>%s</b></td></tr>" % escape(head))
+                for label, a, b, sure in items:
+                    colour = "" if sure else " style='color:%s'" % c["warn"]
+                    if not sure and not b:              # an unnamed difference: one orange line
+                        rows.append("<tr><td colspan=2%s>%s: %s</td></tr>" % (colour, escape(label), escape(a)))
+                        continue
+                    rows.append("<tr><td colspan=2%s>%s</td></tr>" % (colour, escape(label)))
+                    rows.append("<tr>%s%s</tr>" % (cell % escape(a), cell % escape(b)))
+            out.append("<table cellspacing=2 cellpadding=0>%s</table>" % "".join(rows))
+            if v["more"]:
+                out.append("<p>%s</p>" % escape(t("cmp_more", n=v["more"])))
+            elif not v["other_song"]:
+                out.append("<p style='color:%s'>%s</p>" % (c["muted"], escape(t("cmp_rest_same"))))
+        out.append("<p><a href='show:%d'>%s</a></p>" % (v["index"], escape(t("cmp_show"))))
+        return "".join(out)
+
     def _hide_sections(self) -> None:
         for s in self.sections.values():
             s["box"].hide()
@@ -354,7 +420,7 @@ class InfoPanel(QFrame):
         t = self.win.presenter.t
         heads = {"banks": t("sec_banks"), "recording": t("cont_sequencer"), "styles": t("cont_styles"),
                  "pads": t("panel_pads_head"), "sounds": t("panel_sounds_head"), "picture": t("cont_home_page"),
-                 "files": t("cont_files"), "errors": t("panel_errors")}
+                 "files": t("cont_files"), "errors": t("panel_errors"), "versions": t("sec_versions")}
         for key, s in self.sections.items():
             s["head"].setText(heads[key])
         self.sections["sounds"]["head"].setToolTip(t("panel_sounds_tip"))

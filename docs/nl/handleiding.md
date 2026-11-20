@@ -359,8 +359,14 @@ Het scherm heeft twee kanten:
   - **Maar op één kaart** of **Op meer dan één kaart**: zo zie je welke songs je maar één keer hebt.
 - **Op kaart**: deze kolom zegt op welke kaart en in welke map een song staat. Zo kun je ook het echte kaartje
   erbij pakken.
-- **"· 2 versies"** achter een naam: er zijn twee songs met dezelfde naam, maar ze zijn niet helemaal
-  hetzelfde.
+- **"· verschilt in: tempo, klank"** achter een naam: er is nog een song met dezelfde naam, maar die is niet
+  helemaal hetzelfde. Er staat wat er anders is. Klik de song aan: in het paneel rechts staat bij
+  **Andere versies met dezelfde naam** per instelling wat deze song heeft en wat de andere heeft (geel).
+  Oranje betekent dat er iets anders is wat het programma nog niet kan benoemen. Met **Laat die versie zien**
+  ga je naar de andere song.
+- **"· andere song, zelfde naam"** (oranje): de knoppen van de andere song hebben andere namen. Het is dan
+  waarschijnlijk een heel andere song die toevallig dezelfde naam heeft.
+- **Tempo**: het tempo waarmee de song begint als je hem kiest (bij een ingespeelde song het tempo van de opname).
 
 **Een song op je kaart zetten:** klik rechts eerst op de map waar hij in moet. Kies dan links de song en klik
 op **Zet in map …**. Dubbelklikken of slepen naar een map rechts kan ook.

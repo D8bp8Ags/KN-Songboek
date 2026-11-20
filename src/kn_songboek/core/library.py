@@ -26,6 +26,7 @@ from ..storage import DirectoryStorage, FatImageStorage
 from ..storage.base import Storage
 from .errors import KN7Error, Text
 from .floppy import ORIGINALS
+from . import compare
 from .session import CardSession
 
 MAX_DEPTH = 3
@@ -78,6 +79,9 @@ class LibrarySong:
     checked: bool = False              # details() has run
     titles: List[str] = field(default_factory=list)   # songs in a diskette's full set ("Annie's Song", ...)
     damaged: List[str] = field(default_factory=list)   # files that do not unpack (known once details() ran)
+    # other songs with the same name whose files differ (versions): what differs, known once details() ran
+    differs: List[str] = field(default_factory=list)   # compare.TOPICS words over all its versions
+    other_song: bool = False                            # a version looks like another song (other button names)
 
     @property
     def cards(self) -> List[str]:
@@ -143,6 +147,8 @@ class Library:
         self.songs: List[LibrarySong] = []
         self.problems: List[LibraryProblem] = []
         self._fingerprints: Dict[int, str] = {}
+        self._by_name: Dict[str, List[LibrarySong]] = {}
+        self._compared: Dict[Tuple[int, int], compare.Comparison] = {}
 
     # ------------------------------------------------------------------ opening
     @classmethod
@@ -188,6 +194,9 @@ class Library:
                 songs.append(LibrarySong(name, copies, size=g[0][1]))
         songs.sort(key=lambda s: (s.name.upper(), s.cards))
         self.songs = songs
+        self._by_name = {}
+        for s in songs:
+            self._by_name.setdefault(name_key(s.name), []).append(s)
         floppies = {id(c) for c in self.cards if self.is_floppy(c)}
         for s in songs:
             if any(id(c.card) in floppies for c in s.copies):
@@ -230,19 +239,56 @@ class Library:
             p = c.paths.get("SQT")
             if p is None:
                 song.recorded = False
-                return song
+                song.tempo = self._start_tempo(c)
+                break
             try:
                 parts = container.parse(c.card.storage.read(p), "SQT").parts
                 found = sqt.read_songs(parts[0], parts[1] if len(parts) > 1 else b"")
             except Exception:                                   # an odd file never stops the library
                 continue
             song.recorded = any(q.has_events for q in found)
-            song.tempo = next((q.tempo for q in found if q.tempo), None)
+            # recorded: the tempo it plays at; else the tempo the panel gets when the song is chosen
+            # (the LSW; the SQT's own panel tempo is mostly the keyboard's 120)
+            song.tempo = (next((q.tempo for q in found if q.has_events and q.tempo), None)
+                          or self._start_tempo(c) or next((q.tempo for q in found if q.tempo), None))
             rid = next((q.rhythm_id for q in found if q.rhythm_id is not None), None)
             r = song_rhythm(rid, c.card.storage, c.paths.get("CMP"))
             song.meter = r.meter if r else None
-            return song
+            break
+        self._fill_differs(song)
         return song
+
+    @staticmethod
+    def _start_tempo(c: LibraryCopy) -> Optional[int]:
+        """The tempo in the panel memory of the song's LSW (what the panel shows when it is chosen)."""
+        p = c.paths.get("LSW")
+        try:
+            return songdata.lsw_tempo(c.card.storage.read(p)) if p else None
+        except OSError:                                     # an odd file never stops the library
+            return None
+
+    # ------------------------------------------------------------------ versions
+    def versions(self, song: LibrarySong) -> List[LibrarySong]:
+        """The other songs with the same name whose files differ (identical copies are one song already)."""
+        return [x for x in self._by_name.get(name_key(song.name), []) if x is not song]
+
+    def compare(self, song: LibrarySong, other: LibrarySong) -> compare.Comparison:
+        """What differs between two versions, from the song's point of view (read once, then remembered)."""
+        key = (id(song), id(other))
+        found = self._compared.get(key)
+        if found is None:
+            a, b = song.copies[0], other.copies[0]
+            found = self._compared[key] = compare.compare(_reader(a), list(a.paths), _reader(b), list(b.paths))
+        return found
+
+    def _fill_differs(self, song: LibrarySong) -> None:
+        topics: List[str] = []
+        song.other_song = False
+        for other in self.versions(song):
+            c = self.compare(song, other)
+            topics += [x for x in c.topics() if x not in topics]
+            song.other_song = song.other_song or c.other_song
+        song.differs = [x for x in compare.TOPICS if x in topics]
 
     @staticmethod
     def _damaged(c: LibraryCopy) -> List[str]:
@@ -316,6 +362,22 @@ class Library:
             close = getattr(c.storage, "close", None)
             if close:
                 close()
+
+
+def name_key(name: str) -> str:
+    """Names that count as the same song name: "Zeven brieven" and "ZEVEN BRIEVEN" (as core/duplicates)."""
+    return name.strip().upper()
+
+
+def _reader(c: LibraryCopy) -> Callable[[str], Optional[bytes]]:
+    paths = c.paths
+
+    def read(ext: str) -> Optional[bytes]:
+        try:
+            return c.card.storage.read(paths[ext])
+        except (OSError, KeyError):
+            return None
+    return read
 
 
 def copy_into(target: CardSession, song: LibrarySong, folder: int, slot: Optional[int] = None) -> int:

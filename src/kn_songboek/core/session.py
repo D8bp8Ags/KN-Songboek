@@ -288,6 +288,9 @@ class CardSession:
             except Exception as e:          # report, never fail a listing on one odd file
                 out["sequencer_error"] = str(e)
         out.update(self._song_contents(files, st))
+        if files.get("LSW", {}).get("bytes"):       # the tempo the panel gets when the song is chosen
+            from ..formats import songdata
+            out["start_tempo"] = songdata.lsw_tempo(st.read(files["LSW"]["path"]))
         return out
 
     def set_titles(self, folder: int, song: int) -> List[str]:

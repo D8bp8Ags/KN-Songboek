@@ -130,8 +130,10 @@ class SongDetails:
         seq = d["sequencer"]
         q = next((x for x in seq if x.get("rhythm") or x.get("tempo")), None) or {}
         banks = all_banks if all_banks is not None else s.panel_banks(*slot)
+        played = next((x["tempo"] for x in seq if x.get("notes") and x.get("tempo")), None)
+        tempo = played or d.get("start_tempo") or q.get("tempo")     # as the library: Library.details
         return {"rhythm": self.say(q.get("rhythm") or ""), "meter": q.get("meter") or "",
-                "tempo": str(q["tempo"]) if q.get("tempo") else "", "model": self._model(slot, seq),
+                "tempo": str(tempo) if tempo else "", "model": self._model(slot, seq),
                 "recorded": self._recorded(seq), "chord": self._chord_text(banks),
                 "chord_short": self._chord_short(banks),
                 "banks": " · ".join("%s: %s" % (b.label or b.number, self._bank_title(b))
@@ -279,3 +281,103 @@ class SongDetails:
             name = b.name or max(set(used), key=used.count)
             rows.append((t("info_bank", bank=b.label), t("bank_used", name=name, n=len(used))))
         return rows
+
+    # ---------------------------------------------------------------- versions in the library
+    MAX_VERSION_ROWS = 40               # a whole other song differs in a thousand places: the first ones
+
+    def library_song_info(self, index: int) -> Optional[Dict[str, object]]:
+        """A library song for the info panel: its facts, and per other version with the same name a
+        table of what differs: {"name", "rows": [(label, value)], "versions": [{"where", "index",
+        "other_song", "groups": [(heading, [(label, this, other, sure)])], "more"}]}."""
+        lib = getattr(self, "library", None)
+        if lib is None or not 0 <= index < len(lib.songs):
+            return None
+        t = self.t
+        x = lib.details(lib.songs[index])
+        rows = [(t("info_where"), "\n".join(c.where for c in x.copies))]
+        for value, label in ((x.tempo, "info_tempo"), (x.meter, "info_meter")):
+            if value:
+                rows.append((t(label), str(value)))
+        if x.recorded is not None:
+            rows.append((t("info_recorded"), t("yes") if x.recorded else t("no")))
+        versions = []
+        for o in lib.versions(x):
+            c = lib.compare(x, o)
+            groups, n = self._version_groups(c)
+            first = o.copies[0]
+            versions.append({"where": ", ".join(cp.where for cp in o.copies), "index": lib.songs.index(o),
+                             "column": t("cmp_column", f=first.folder, n=first.song),
+                             "other_song": c.other_song, "groups": groups, "more": max(0, n - self.MAX_VERSION_ROWS),
+                             "same": not c.diffs})
+        return {"name": x.name or t("noname"), "rows": rows, "versions": versions}
+
+    def _version_groups(self, c) -> Tuple[List[Tuple[str, List[Tuple[str, str, str, bool]]]], int]:
+        groups: Dict[str, List[Tuple[str, str, str, bool]]] = {}
+        n = 0
+        for d in c.diffs:
+            n += 1
+            if n > self.MAX_VERSION_ROWS:
+                continue
+            groups.setdefault(self._place_text(d.place), []).append(
+                (self._diff_label(d), self._diff_value(d, d.a, c.cmp_a), self._diff_value(d, d.b, c.cmp_b), d.sure))
+        return list(groups.items()), n
+
+    def _place_text(self, place: str) -> str:
+        t = self.t
+        if place == "start":
+            return t("cmp_start")
+        if place.startswith("bank "):
+            return t("cmp_bank", bank=place[5:])
+        if ":" in place:                                 # "A:1": bank A (a diskette set: 1-10), button 1
+            bank, n = place.split(":")
+            return t("cmp_button", bank=bank, n=n)
+        return t("cmp_file_" + place) if has_key("cmp_file_" + place) else t("cmp_file", ext=place)
+
+    def _diff_label(self, d) -> str:
+        t, g, k = self.t, d.group, d.key
+        if k == "unknown":
+            return t("cmp_unknown")
+        if k == "present":
+            return t("cmp_present")
+        if g in ("button", "bank") and k == "name":
+            return t("cmp_name")
+        if g == "song":
+            return t("info_" + k) if has_key("info_" + k) else t("cmp_" + k)
+        if g == "recording":
+            return t("cmp_rec_" + k)
+        if g in ("styles", "pads", "own_sounds", "picture"):
+            return t("cmp_names_" + g)
+        if g in ("R1", "R2", "L") and k in ("sound", "volume"):
+            return "%s: %s" % (t("part_long_" + g), t("set_" + k))
+        if g == "seq":
+            part, _, what = k.partition("_")
+            return t("set_seq_part", n=part[1:]) + ("" if not what else " " + t("set_volume"))
+        if g in ("R1", "R2", "L", "CHORD", "BPEDAL", "eq"):  # "Galm" alone does not say of which part
+            return "%s: %s" % (t("part_long_" + g) if has_key("part_long_" + g) else t("grp_" + g), t("set_" + k))
+        return t("set_" + k)
+
+    def _diff_value(self, d, v, cmp) -> str:
+        t = self.t
+        if d.key == "unknown":                         # only this song's column says how many: one row
+            return "" if not v else t("cmp_unknown_1") if v == 1 else t("cmp_unknown_n", n=v)
+        if v is None:
+            return "–"
+        if d.fmt == "rhythm":
+            from ..formats.rhythm import decode
+            try:
+                return self.say(decode(int(v), cmp).label)
+            except Exception:
+                return str(v)
+        if d.fmt == "chord":
+            return t("chord_%d" % v) if v in songdata.CHORD_MODES else "–"
+        if d.fmt == "names":
+            return ", ".join(x for x in v if x) or "–"
+        if d.fmt == "changed":
+            return t("cmp_changed")
+        if d.key == "present":
+            return t("cmp_has") if v else t("cmp_has_not")
+        if d.group == "recording" and d.key == "recorded":
+            return t("yes") if v else t("no")
+        if d.fmt == "sound":
+            return self._setting_value({"group": d.group, "key": "sound", "value": v, "fmt": "plain"})
+        return self._setting_value({"group": d.group, "key": d.key, "value": v, "fmt": d.fmt})

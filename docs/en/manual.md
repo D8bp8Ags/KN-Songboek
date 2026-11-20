@@ -354,7 +354,13 @@ The screen has two sides:
   - **On one card only** or **On more than one card**: that way you see which songs you have only once.
 - **On card**: this column says on which card and in which folder a song is. That way you can also pick up the
   real card.
-- **"· 2 versions"** after a name: there are two songs with the same name, but they are not quite the same.
+- **"· differs in: tempo, sound"** after a name: there is another song with the same name, but it is not quite
+  the same. It says what is different. Click the song: in the panel on the right, **Other versions with the
+  same name** shows per setting what this song has and what the other one has (yellow). Orange means something
+  differs that the program cannot name yet. **Show that version** takes you to the other song.
+- **"· another song, same name"** (orange): the buttons of the other song have other names. It is then probably
+  a completely different song that happens to have the same name.
+- **Tempo**: the tempo the song starts at when you choose it (for a recorded song the tempo of the recording).
 
 **Putting a song on your card:** first click the folder on the right where it should go. Then choose the song on
 the left and click **Put in folder …**. Double-clicking or dragging to a folder on the right works too.

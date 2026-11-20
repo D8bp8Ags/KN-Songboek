@@ -1125,6 +1125,7 @@ class LibraryPanel(QFrame):
         self.table = LibraryTable(win)
         self.table.doubleClicked.connect(lambda _: self._add())
         self.table.itemSelectionChanged.connect(self._update_add_button)
+        self.table.itemSelectionChanged.connect(self._song_chosen)
         self.hint = QLabel(self)
         self.hint.setWordWrap(True)
         self.add_button = ShrinkButton(self, 120)             # put the chosen songs in the folder shown on the right
@@ -1303,6 +1304,34 @@ class LibraryPanel(QFrame):
         self.add_button.setText(p.t("btn_add_to_folder", n=p.folder, name=f.name or p.t("noname")))
         self.add_button.setEnabled(n > 0)
 
+    def _song_chosen(self) -> None:
+        """One library song chosen: the info panel on the right shows it, with what differs from its
+        other versions (songs with the same name)."""
+        idx = self.table.selected_indices()
+        info = self.win.info
+        if self.win._filling or len(idx) != 1 or idx[0] < 0 or not info.isVisibleTo(self.win):
+            return
+        info.show_library_song(self.win.presenter.library_song_info(idx[0]))
+
+    def show_song(self, index: int) -> None:
+        """Choose library song index in the list; when the filters hide it, show all songs with its name."""
+        def find() -> int:
+            tb = self.table
+            return next((r for r in range(tb.rowCount())
+                         if tb.item(r, 0) is not None and tb.item(r, 0).data(Qt.UserRole) == index), -1)
+        row = find()
+        if row < 0:
+            lib = self.win.presenter.library
+            name = lib.songs[index].name if lib is not None and 0 <= index < len(lib.songs) else ""
+            self.part.setCurrentIndex(0)
+            self.card.setCurrentIndex(0)
+            self.search.setText(name)                   # the filters stay: the button says they are on
+            row = find()
+        if row >= 0:
+            self.table.clearSelection()
+            self.table.selectRow(row)
+            self.table.scrollToItem(self.table.item(row, 0))
+
     def _add(self) -> None:
         p = self.win.presenter
         idx = self.table.selected_indices()
@@ -1416,6 +1445,8 @@ class LibraryPanel(QFrame):
                 if row.damaged:
                     if c == 0:
                         it.setData(Qt.EditRole, text + "  ⚠")       # behind the name: sorting stays by name
+                    it.setForeground(QBrush(style.colour("warn")))
+                elif row.other_song and c == 0:                  # same name, but another song: orange
                     it.setForeground(QBrush(style.colour("warn")))
                 tb.setItem(r, c, it)
         tb.setSortingEnabled(self.part.currentData() is None)    # a folder or list keeps its own order

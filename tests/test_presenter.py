@@ -762,7 +762,7 @@ class QtSmokeTest(unittest.TestCase):
             self.assertEqual(lp.parts.count(), lp.part.count())     # the folders as a list, like the keyboard
             lp.parts.setCurrentRow(1)
             self.assertEqual(lp.part.currentIndex(), 1)
-            self.assertEqual([tb.item(r, 0).text() for r in range(tb.rowCount())], ["WALTZ  ·  2 versies", "ROCK"])
+            self.assertEqual([tb.item(r, 0).text() for r in range(tb.rowCount())], ["WALTZ  ·  verschilt in: onbekende instelling", "ROCK"])
             self.assertEqual([tb.verticalHeaderItem(r).text() for r in range(tb.rowCount())], ["01", "02"])
             self.assertFalse(lp.copy_part.isHidden())
             self.assertEqual(lp.copy_part.text(), "Hele map 01 (geen naam) toevoegen aan je kaart")
@@ -826,7 +826,7 @@ class LibraryPresenterTests(unittest.TestCase):
             pass
         rows = self.view.library[2]
         self.assertEqual([(r.name, r.tempo, r.recorded) for r in rows],
-                         [("ROCK", "140", "ja"), ("WALTZ  ·  2 versies", "90", ""), ("WALTZ  ·  2 versies", "90", "")])
+                         [("ROCK", "140", "ja"), ("WALTZ  ·  verschilt in: onbekende instelling", "90", ""), ("WALTZ  ·  verschilt in: onbekende instelling", "90", "")])
         waltz = [r for r in rows if r.name.startswith("WALTZ")]       # each says where the other one is
         self.assertIn("Andere versie(s) met dezelfde naam", waltz[0].where)
         self.assertIn(waltz[1].where.split("\n")[0], waltz[0].where)

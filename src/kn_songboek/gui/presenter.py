@@ -90,6 +90,7 @@ class LibraryRow:
     slot: str = ""              # number in the folder ("01".."20") or song list, when one is shown
     inside: Tuple[str, ...] = ()  # songs in a diskette's full set ("Annie's Song", ...)
     damaged: Tuple[str, ...] = ()  # files that do not unpack: shown in orange, asked before use
+    other_song: bool = False    # a version with the same name looks like another song: name in orange
 
 
 class MainView(Protocol):
@@ -1099,16 +1100,18 @@ class MainPresenter(SongDetails):
             found, slots = self._in_part_order(lib, card, f["part"], found)
         names: Dict[str, int] = {}
         same_name: Dict[str, List[lb.LibrarySong]] = {}
-        for x in lib.songs:                             # same name, different song: "AVONDWALS · 2 versies"
-            names[x.name] = names.get(x.name, 0) + 1
-            same_name.setdefault(x.name, []).append(x)
+        for x in lib.songs:                             # same name, different song: "AVONDWALS · verschilt in: tempo"
+            key = lb.name_key(x.name)
+            names[key] = names.get(key, 0) + 1
+            same_name.setdefault(key, []).append(x)
         for x in found:
             unknown = "" if x.checked else "…"          # still being read
             rows.append(LibraryRow(index[id(x)], self._library_label(x, names, f.get("text", "")),
                                    str(x.tempo) if x.tempo else unknown,
                                    self.t("yes") if x.recorded else unknown,
-                                   self._where_text(x), self._where_tip(x, same_name[x.name]), " ".join(x.extensions),
-                                   x.meter or unknown, slots.get(id(x), ""), tuple(x.titles), tuple(x.damaged)))
+                                   self._where_text(x), self._where_tip(x, same_name[lb.name_key(x.name)]), " ".join(x.extensions),
+                                   x.meter or unknown, slots.get(id(x), ""), tuple(x.titles), tuple(x.damaged),
+                                   x.other_song))
         return rows
 
     @staticmethod
@@ -1126,17 +1129,42 @@ class MainPresenter(SongDetails):
                 {id(x): ("%02d" % sl[1] if part[0] == "folder" else str(i)) for i, (sl, x) in enumerate(numbered, 1)})
 
     def _where_tip(self, x: "lb.LibrarySong", same: List["lb.LibrarySong"]) -> str:
-        """Where this song is, and where the other versions with the same name are (tooltip)."""
+        """Where this song is, and per other version with the same name where it is and what differs
+        (tooltip; the info panel shows the values)."""
         tip = "\n".join(c.where for c in x.copies)
-        others = [c.where for o in same if o is not x for c in o.copies]
+        others = [o for o in same if o is not x]
         if others:
-            tip += "\n\n" + self.t("lib_other_versions", n=len(others)) + "\n" + "\n".join(others)
+            tip += "\n\n" + self.t("lib_other_versions", n=len(others))
+            for o in others:
+                where = ", ".join(c.where for c in o.copies)
+                if not x.checked:                       # not compared yet: only where it is
+                    tip += "\n" + where
+                    continue
+                c = self.library.compare(x, o)
+                what = self.t("lib_other_song") if c.other_song else self._differs_text(c.topics(), short=False)
+                tip += "\n" + self.t("lib_version_line", where=where, what=what)
+            if x.checked:
+                tip += "\n\n" + self.t("lib_versions_hint")
         return tip
+
+    def _differs_text(self, topics: Sequence[str], short: bool = True) -> str:
+        """"tempo, klank, ritme +2": what differs, in the player's words; the unnamed only when nothing
+        else differs. short: at most three, then the count of the rest."""
+        named = [x for x in topics if x != "unknown"] or list(topics)
+        words = [self.t("topic." + x) for x in named]
+        if short and len(words) > 3:
+            return self.t("differs_more", what=", ".join(words[:3]), n=len(words) - 3)
+        return ", ".join(words)
 
     def _library_label(self, x, names: Dict[str, int], text: str) -> str:
         label = x.name or self.t("noname")
-        if names.get(x.name, 0) > 1:
-            label = self.t("versions", name=label, n=names[x.name])
+        if names.get(lb.name_key(x.name), 0) > 1:
+            if not x.checked:                           # not compared yet (read in the background)
+                label = self.t("versions", name=label, n=names[lb.name_key(x.name)])
+            elif x.other_song:
+                label = self.t("versions_other", name=label)
+            else:
+                label = self.t("versions_differ", name=label, what=self._differs_text(x.differs))
         hits = x.matching_titles(text) if text.strip().upper() not in x.name.upper() else []
         if hits:                                        # found inside a diskette set: say which song
             return self.t("lib_found_inside", name=label, titles=", ".join(hits))
