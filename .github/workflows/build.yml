@@ -59,6 +59,7 @@ jobs:
             os: macos-latest
           - name: macOS Intel
             os: macos-15-intel
+            qt: "==6.8.3"            # the newest Qt no longer runs on macOS 12, which many Intel Macs stay on
           - name: Windows
             os: windows-latest
     runs-on: ${{ matrix.os }}
@@ -68,8 +69,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
         run: |
-          python -m pip install ".[gui]" PySide6-Addons pyinstaller pillow
+          python -m pip install ".[gui]" "PySide6-Essentials${{ matrix.qt }}" "PySide6-Addons${{ matrix.qt }}" pyinstaller pillow
           python -m pip install --no-deps tinysoundfont
       - name: Build
         run: python tools/build_app.py --zip
