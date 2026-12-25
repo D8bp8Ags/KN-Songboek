@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, List, Optional, Set, Tuple, Union
 
 from PySide6.QtCore import QObject, QPoint, QSize, Qt, QTimer, Signal
 from PySide6.QtWidgets import (QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
-                               QSizePolicy, QSlider, QVBoxLayout, QWidget)
+                               QScrollArea, QSizePolicy, QSlider, QVBoxLayout, QWidget)
 
 from ..core import synth
 from ..core.playback import Button, Listening, Tune, button_tune
@@ -167,21 +167,20 @@ class _Popup(QFrame):
         self.bar, self.opener = bar, opener
         self.setObjectName("playpopup")
         self.closed_at = 0.0
-        self.lay = QVBoxLayout(self)
-        self.lay.setContentsMargins(style.px(16), style.px(14), style.px(16), style.px(14))
-        self.lay.setSpacing(style.px(8))
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.scroll = QScrollArea(self)                  # for a small screen
+        self.scroll.setFrameShape(QFrame.NoFrame)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        lay.addWidget(self.scroll)
         self.page: Optional[QWidget] = None
 
     def new_page(self) -> QVBoxLayout:
-        if self.page is not None:
-            self.lay.removeWidget(self.page)
-            self.page.hide()
-            self.page.deleteLater()
-        self.page = QWidget(self)
+        self.page = QWidget()                            # place() puts it in the window, once it is filled
         lay = QVBoxLayout(self.page)
-        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setContentsMargins(style.px(16), style.px(14), style.px(16), style.px(14))
         lay.setSpacing(style.px(8))
-        self.lay.addWidget(self.page)
         return lay
 
     def words(self, text: str, role: str = "", bold: bool = False) -> QLabel:
@@ -211,11 +210,23 @@ class _Popup(QFrame):
         self.show()
 
     def place(self) -> None:
-        self.adjustSize()
+        """Above the bar and always whole on the screen (without the Dock or the taskbar); what does not fit
+        is reached by scrolling."""
+        if self.page is None:
+            return
+        self.scroll.setWidget(self.page)                 # lets go of the page that was there
+        self.page.ensurePolished()
+        want = self.page.sizeHint()
+        gap, screen = style.px(10), self.opener.screen().availableGeometry()
         at = self.opener.mapToGlobal(QPoint(0, 0))
-        screen = self.opener.screen().availableGeometry()
-        x = min(at.x(), screen.right() - self.width() - style.px(8))
-        self.move(max(screen.left(), x), max(screen.top(), at.y() - self.height() - style.px(10)))
+        bottom = min(at.y() - gap, screen.bottom())
+        if bottom - screen.top() < min(want.height() + 2, style.px(300)):       # hardly any room above the bar
+            bottom = screen.bottom()
+        height = min(want.height() + 2, bottom - screen.top())
+        bar = self.scroll.verticalScrollBar().sizeHint().width() if height < want.height() + 2 else 0
+        width = min(want.width() + 2 + bar, screen.width())
+        self.setFixedSize(width, height)
+        self.setGeometry(max(screen.left(), min(at.x(), screen.right() + 1 - width)), bottom - height, width, height)
 
     def hideEvent(self, ev) -> None:
         self.closed_at = time.monotonic()

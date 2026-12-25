@@ -291,6 +291,32 @@ class BarTests(unittest.TestCase):
         self.assertEqual(bar.player.renderer.muted, {0})
         bar.stop()
 
+    def test_windows_of_the_bar_stay_on_the_screen(self):
+        """Also after another bank is chosen (the window then used to run down behind the Dock), with the app
+        low on the screen, and on a small screen, where the rest is reached by scrolling."""
+        from unittest import mock
+        from PySide6.QtCore import QRect
+        bar = self.bar(3)
+        self.w.show()
+        real = bar.pick.screen()
+        for screen, top in ((QRect(0, 25, 1440, 800), 20), (QRect(0, 25, 1280, 620), 0), (QRect(0, 25, 1000, 400), 0),
+                            (QRect(0, 25, 1280, 620), -500)):
+            self.w.move(0, top)
+            self.app.processEvents()
+            at = mock.Mock(wraps=real)
+            at.availableGeometry.side_effect = lambda s=screen: s
+            for pop, opener in ((bar.choices, bar.pick), (bar.instruments, bar.tracks)):
+                pop.closed_at = 0.0
+                with mock.patch.object(opener, "screen", lambda at=at: at):
+                    pop.toggle()
+                    for n in (1, 2) if pop is bar.choices else ():
+                        pop.bank_buttons[n].click()
+                    self.app.processEvents()
+                    self.assertTrue(screen.contains(pop.geometry()), (screen, pop.geometry()))
+                    whole = pop.scroll.verticalScrollBar().maximum() == 0
+                    self.assertTrue(whole or pop.height() >= min(300, screen.height()) - 10, (screen, pop.geometry()))
+                pop.close()
+
     def test_silent_without_a_card_and_on_the_start_page(self):
         bar = self.bar(0)
         bar.toggle()
