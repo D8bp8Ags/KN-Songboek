@@ -317,8 +317,16 @@ Heb je songs gedownload als zip-bestand? Dubbelklik op het zip-bestand om het ui
 **Kaart of diskette bewaren in de bibliotheek**, daarna op **Zelf een map kiezen…**, en kies de uitgepakte map.
 Het programma behandelt die map als een diskette.
 
-Let op: veel downloads zijn voor de KN5000. Die kan het programma niet lezen. Bij **Gemaakt op** staat dan
-*KN5000*.
+### Songs van een KN5000
+
+Oude diskettes en veel downloads zijn voor de KN5000, een ouder keyboard. Die songs kun je gewoon in de bibliotheek
+bewaren en bekijken: de knoppen, de ritmes, het tempo en of er een opname in zit. Bij **Gemaakt op** staat *KN5000*.
+
+**Let op:** het is niet zeker of een KN7000 deze songs kan laden. Probeer dus eerst één song. Laden wist wat er op
+dat moment in het geheugen van het keyboard staat; sla je eigen instellingen eerst op.
+
+De klanken en vaste ritmes van de KN5000 hebben andere nummers. Je ziet daarom soms een nummer in plaats van een naam,
+zoals *KN5000-klank nr 312*. Speel je de opname af op de computer, dan hoor je alles op een piano en zonder begeleiding.
 
 ### Een kaart in de bibliotheek hernoemen of weghalen
 

@@ -20,7 +20,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Tuple
 
-from ..formats import container, layout, songdata, sqt
+from ..formats import container, kn5000, layout, songdata, sqt
 from ..formats.rhythm import song_rhythm
 from ..storage import DirectoryStorage, FatImageStorage
 from ..storage.base import Storage
@@ -78,6 +78,7 @@ class LibrarySong:
     checked: bool = False              # details() has run
     titles: List[str] = field(default_factory=list)   # songs in a diskette's full set ("Annie's Song", ...)
     damaged: List[str] = field(default_factory=list)   # files that do not unpack (known once details() ran)
+    kn5000: bool = False               # made on a KN5000 (same): a KN7000 may not load it
 
     @property
     def cards(self) -> List[str]:
@@ -226,6 +227,7 @@ class Library:
         if not song.titles:
             self._read_titles(song)
         song.damaged = self._damaged(song.copies[0]) if song.copies else []
+        song.kn5000 = bool(song.copies) and self._kn5000(song.copies[0])
         for c in song.copies:
             p = c.paths.get("SQT")
             if p is None:
@@ -255,6 +257,13 @@ class Library:
             except Exception:                                   # unreadable, cut short, checksum wrong
                 bad.append(ext)
         return bad
+
+    @staticmethod
+    def _kn5000(c: LibraryCopy) -> bool:
+        try:
+            return any(kn5000.is_kn5000(c.card.storage.read(p), ext) for ext, p in c.paths.items())
+        except (OSError, KeyError):
+            return False
 
     def fill_details(self, progress: Optional[Progress] = None) -> None:
         for i, s in enumerate(self.songs):

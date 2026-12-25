@@ -12,6 +12,7 @@ implementation of that description.
   'J K\\1' .AST .CST                 +4 u32le inflated size; .AST stream at +0x10, .CST at +0x30;
                                      raw deflate (zlib 1.0.4, no 2-byte header) + adler32 (BE)
   'JK \\0' .HMP .FAV .MD             stored
+  KN5000 song files                  stored, other signatures (formats/kn5000.py)
 
 LZSS: flag byte, 8 items low bit first, 1 = literal; a reference is lo, hi with ring position
 lo | (hi >> 3) << 8 (13 bits, absolute) and length (hi & 7) + 3; ring of 8192 bytes filled with 0,
@@ -25,16 +26,7 @@ from dataclasses import dataclass, field
 from collections import OrderedDict
 from typing import List
 
-from . import lzss_tree
-from .text import Text
-
-# Signatures of KN5000 song files (seen 2026-11-16 in style downloads): an older model whose files are
-# laid out otherwise; we do not read them, and whether a KN7000 loads them is not known.
-KN5000_MAGIC = (b"HK \0", b"H\0K\0", b"KN50")
-
-
-class OtherModelError(ValueError):
-    """A song file of another keyboard model that we cannot read."""
+from . import kn5000, lzss_tree
 
 N, F, THRESHOLD = 0x2000, 10, 2
 TWO_PART = {"SQT", "LSW"}
@@ -101,7 +93,7 @@ def _inflate(d: bytes, off: int):
 
 @dataclass
 class Container:
-    kind: str                     # 'KD' (LZSS), 'ID' (KN6000 deflate), 'K1', 'RAW'
+    kind: str                     # 'KD' (LZSS), 'ID' (KN6000 deflate), 'KN5000' (not packed), 'K1', 'RAW'
     magic: bytes
     header: bytes
     parts: List[bytes] = field(default_factory=list)
@@ -129,9 +121,8 @@ def parse(data: bytes, ext: str) -> Container:
 
 def _parse(data: bytes, ext: str) -> Container:
     m = data[:4]
-    if m in KN5000_MAGIC:
-        raise OtherModelError(Text("kn5000_file", "KN5000 file: the app cannot read it, and it may not work on "
-                                   "a KN7000"))
+    if kn5000.is_kn5000(data, ext):
+        return Container("KN5000", m, b"", kn5000.split(data, ext))
     # EFC files on a real card use the magic "JK D"; the payload is the same LZSS stream (2026-11-15)
     if m in (b"J KD", b"JK D") and len(data) >= 0x10:
         if ext in TWO_PART:

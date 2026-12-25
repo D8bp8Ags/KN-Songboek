@@ -840,6 +840,8 @@ class MainPresenter(SongDetails):
             lines.append(self.t("chk_unpacked", n=check.unpacked, sum=check.checksum)
                          if check.checksum else self.t("chk_unpacked_nosum", n=check.unpacked))
         lines.append(self.t("chk_read_back", n=check.read_back))
+        if check.kn5000:
+            lines.append("\n" + self.t("chk_kn5000"))
         problems = []
         if check.unstable:
             problems.append(self.t("chk_unstable", n=len(check.unstable), files="\n".join(check.unstable)))
@@ -1475,6 +1477,9 @@ class MainPresenter(SongDetails):
         damaged = [x for x in songs if lib.details(x).damaged]
         if damaged and not self.view.confirm(self.t("confirm_damaged", n=len(damaged), songs="\n".join(
                 "%s (%s)" % (x.name, ", ".join(x.damaged)) for x in damaged))):
+            return 0
+        old = [x for x in songs if x.kn5000]
+        if old and not self.view.confirm(self.t("confirm_kn5000", songs="\n".join(x.name for x in old))):
             return 0
         free = s.storage.free_bytes()
         if free is not None:

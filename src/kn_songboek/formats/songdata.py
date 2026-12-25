@@ -74,6 +74,7 @@ class PartSound:
     lsb: int
     msb: int
     volume: int                    # 0..127
+    model: str = ""                # "KN5000": program and lsb are the low and high byte of its sound number
 
 
 PARTS = {0x10: "R1", 0x11: "R2", 0x12: "L"}
@@ -87,6 +88,8 @@ GM_MSB = 32
 
 def sound_kind(s: PartSound) -> str:
     """"Flute", "Drawbar organ (drawbars)", or "" when the bank is not one we can name."""
+    if s.model:
+        return ""
     if s.msb == GM_MSB:
         return GM_NAMES[s.program]
     if s.msb == DRAWBAR_MSB:
@@ -120,6 +123,9 @@ SONG_BANKS = 3
 def read_pmt(payload: bytes) -> List[PanelBank]:
     """The banks of a panel memory file: 3 for one SD song; a diskette's full set has more (13 on the
     Top Trax disks) in the same layout."""
+    if payload[:4] == b"HK \0":
+        from . import kn5000
+        return kn5000.read_pmt(payload)
     mem = PMT_MEMORY.get(len(payload))
     if mem is None and payload[:1] in (b"J", b"I"):
         m = 0x750 if payload[:1] == b"J" else 0x700
@@ -197,9 +203,10 @@ def set_titles(banks: List[PanelBank]) -> List[str]:
 
 
 def pmt_set_titles(raw: bytes) -> List[str]:
-    """set_titles() of a PMT file as stored; one SD song's file is seen from its header and not unpacked."""
+    """set_titles() of a PMT file as stored; one SD song's file is seen from its header and not unpacked.
+    A KN5000 file always holds all its banks, the keyboard's own ones too, so it says nothing about a set."""
     from . import container
-    if len(raw) < 16 or struct.unpack_from("<I", raw, 12)[0] in PMT_MEMORY:
+    if len(raw) < 16 or raw[:4] == b"HK \0" or struct.unpack_from("<I", raw, 12)[0] in PMT_MEMORY:
         return []
     return set_titles(read_pmt(container.parse(raw, "PMT").parts[0]))
 
@@ -213,6 +220,9 @@ class Style:
 
 
 def read_cmp(payload: bytes) -> List[Style]:
+    if payload[:4] == b"H\0K\0":
+        from . import kn5000
+        return kn5000.read_cmp(payload)
     if payload[:4] != b"TCMP" or len(payload) < 0x70 + 3 * 0x80:
         raise FormatError("not a composer file")
     out = []
@@ -271,12 +281,15 @@ def read_msp(payload: bytes) -> PadFile:
 # ---------------------------------------------------------------- sound edit
 @dataclass
 class SoundFile:
-    model: str                     # "KN7000" / "KN6000"
+    model: str                     # "KN7000" / "KN6000" / "KN5000"
     sounds: List[str]              # 40 names
     drum_kit: str
 
 
 def read_tm(payload: bytes) -> SoundFile:
+    if payload[:6] == b"KN5000":
+        from . import kn5000
+        return kn5000.read_tm(payload)
     if payload[:2] != b"KN" or payload[6:16] != b" SOUND RAM" or len(payload) < 0x10 + 41 * 0x2C8:
         raise FormatError("not a sound file")
     sounds = []

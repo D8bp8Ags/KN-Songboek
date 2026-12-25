@@ -22,12 +22,3 @@ class FastDecodeTests(unittest.TestCase):
     def test_a_short_stream_still_fails(self):
         with self.assertRaises(ValueError):
             container.lzss_decode(b"\xff" + b"x" * 8, 20)
-
-
-class OtherModelTests(unittest.TestCase):
-    def test_kn5000_file_is_named(self):
-        from kn_songboek.formats import container
-        for magic in container.KN5000_MAGIC:
-            with self.assertRaises(container.OtherModelError) as cm:
-                container.parse(magic + bytes(60), "PMT")
-            self.assertEqual(cm.exception.args[0].key, "kn5000_file")

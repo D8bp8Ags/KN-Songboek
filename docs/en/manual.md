@@ -313,7 +313,17 @@ Did you download songs as a zip file? Double-click the zip file to unpack it. Th
 diskette in the library**, then **Choose a folder…**, and choose the unpacked folder. The program treats that
 folder as a diskette.
 
-Note: many downloads are for the KN5000. The program cannot read those. Under **Made on** it then says *KN5000*.
+### Songs from a KN5000
+
+Old diskettes and many downloads are for the KN5000, an older keyboard. You can keep those songs in the library and look
+at them like any other: the buttons, the rhythms, the tempo and whether something is recorded. **Made on** says *KN5000*.
+
+**Note:** it is not sure that a KN7000 can load these songs. So try one song first. Loading erases what is in the
+keyboard's memory at that moment; save your own settings first.
+
+The sounds and built-in rhythms of the KN5000 have other numbers. That is why you sometimes see a number instead of a
+name, such as *KN5000 sound no. 312*. When you play the recording on the computer, you hear everything on a piano and
+without accompaniment.
 
 ### Renaming or removing a card in the library
 

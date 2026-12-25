@@ -27,9 +27,11 @@ import struct
 from dataclasses import dataclass, field
 from typing import Dict, Iterator, List, Optional, Tuple
 
+from . import kn5000
 from .rhythm import panel_rhythm_id
 
-RECORD = {b"\x01\x0d": 0x8E0, b"\x01\x0a": 0x870}
+RECORD = {b"\x01\x0d": 0x8E0, b"\x01\x0a": 0x870, kn5000.SQT_SIGNATURE: kn5000.SQT_RECORD}
+MODELS = {0x8E0: "KN7000", 0x870: "KN6000", kn5000.SQT_RECORD: kn5000.MODEL}
 CELL = 256
 N_TRACKS = 16
 TICKS_PER_BEAT = 96
@@ -58,7 +60,7 @@ class Track:
 class SQTSong:
     index: int                     # 1..10 inside the file
     name: str
-    model: str                     # "KN7000" / "KN6000"
+    model: str                     # "KN7000" / "KN6000" / "KN5000"
     tracks: List[Track] = field(default_factory=list)
     panel_tempo: Optional[int] = None   # tempo set in the song's panel memory
     rhythm_id: Optional[int] = None     # 24-bit rhythm in the panel memory (formats/rhythm.py)
@@ -179,22 +181,24 @@ def read_songs(part1: bytes, part2: bytes = b"") -> List[SQTSong]:
     size = RECORD.get(part1[5:7])
     if size is None:
         raise SQTError("unknown SQT model signature %s" % part1[5:7].hex())
-    model = "KN7000" if size == 0x8E0 else "KN6000"
+    model = MODELS[size]
+    old = model == kn5000.MODEL          # its events are put in the later models' order (formats/kn5000.py)
     songs = []
     for i in range(len(part1) // size):
         r = part1[i * size:(i + 1) * size]
         if r[:4] != b"ZZZZ" or r[4] != 1:
             continue
         name = r[0x100:0x110].split(b"\0")[0].decode("latin-1").rstrip()
-        song = SQTSong(i + 1, "" if set(name) <= {"_"} else name, model, panel_tempo=panel_tempo(r),
-                       rhythm_id=panel_rhythm_id(r), record=r)
+        rhythm, tempo = kn5000.song_panel(r) if old else (panel_rhythm_id(r), panel_tempo(r))
+        song = SQTSong(i + 1, "" if set(name) <= {"_"} else name, model, panel_tempo=tempo, rhythm_id=rhythm, record=r)
         for tn in range(N_TRACKS):
             first = struct.unpack_from("<H", r, 0xD0 + 3 * tn + 1)[0]
             if first == 0xFFFF:
                 continue
             chain = _chain(part2, first)
-            song.track_data[tn + 1] = b"".join(chain)
-            song.tracks.append(parse_track(tn + 1, b"".join(chain), len(chain)))
+            data = kn5000.track_events(b"".join(chain)) if old else b"".join(chain)
+            song.track_data[tn + 1] = data
+            song.tracks.append(parse_track(tn + 1, data, len(chain)))
         songs.append(song)
     return songs
 

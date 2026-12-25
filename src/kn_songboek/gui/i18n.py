@@ -10,6 +10,7 @@ TEXTS = {
     # the info panel's sections
     "txt.rhythm_memory": ("Composer-geheugen {n}", "Composer memory {n}"),
     "txt.rhythm_custom": ("Eigen ritme {n}", "Custom {n}"),
+    "txt.rhythm_kn5000": ("KN5000-ritme nr {n}", "KN5000 rhythm no. {n}"),
     "txt.rhythm_number": ("Ritme 0x{n:03X}", "Rhythm 0x{n:03X}"),
     "part_long_R1": ("Rechterhand 1", "Right 1"),
     "part_long_R2": ("Rechterhand 2", "Right 2"),
@@ -129,8 +130,6 @@ TEXTS = {
     "set_fc_sw4": ("Foot cont. 4", "Foot cont. 4"),
     "set_control_channel": ("Control-kanaal", "Control channel"),
     "set_seq_part": ("Partij {n}", "Part {n}"),
-    "txt.kn5000_file": ("KN5000-bestand: de app kan het niet lezen, en het werkt misschien niet op een KN7000.",
-                        "KN5000 file: the app cannot read it, and it may not work on a KN7000."),
     "panel_pads_head": ("Pads", "Pads"),
     "panel_sounds_head": ("Eigen klanken", "Own sounds"),
     "panel_sounds_tip": ("Klanken die iemand op het keyboard zelf heeft aangepast met SOUND EDIT en onder een eigen "
@@ -422,6 +421,10 @@ TEXTS = {
                         "beschadigd en laadt het keyboard ze niet goed.\n\n{songs}\n\nToch op de kaart zetten?",
                         "Note: a file of {n} song(s) could not be unpacked. They may be damaged, and the keyboard "
                         "may not load them properly.\n\n{songs}\n\nPut them on the card anyway?"),
+    "confirm_kn5000": ("Let op: dit zijn songs van een KN5000, een ouder keyboard. Het is niet zeker of een KN7000 ze "
+                       "kan laden.\n\n{songs}\n\nToch op de kaart zetten?",
+                       "Note: these are songs from a KN5000, an older keyboard. It is not sure that a KN7000 can load "
+                       "them.\n\n{songs}\n\nPut them on the card anyway?"),
     "reordered": ("{n} songs verplaatst in map {f}, nu op {a:02d} t/m {b:02d}.",
                   "{n} songs moved within folder {f}, now on {a:02d} to {b:02d}."),
     "undone": ("Ongedaan gemaakt: {what}", "Undone: {what}"),
@@ -528,6 +531,8 @@ TEXTS = {
     "part_R2": ("R2", "R2"),
     "part_L": ("L", "L"),
     "sound_bank": ("klank bank {msb}/{lsb} nr {n}", "sound bank {msb}/{lsb} no. {n}"),
+    "sound_number": ("{model}-klank nr {n}", "{model} sound no. {n}"),
+    "sound_own": ("eigen klank {n}", "own sound {n}"),
     "cont_styles": ("Composer-stijlen", "Composer styles"),
     "cont_user_pad": ("eigen pad {n}", "user pad {n}"),
     "cont_builtin_pad": ("vaste pad van het keyboard", "built-in pad"),
@@ -582,6 +587,10 @@ TEXTS = {
                        "in het keyboard, niet op de kaart.",
                        "You hear no accompaniment. This recording uses the rhythm \"{name}\", and its notes are in the "
                        "keyboard, not on the card."),
+    "play_no_rhythm_kn5000": ("Deze opname komt van een KN5000. Je hoort alles op een piano en zonder begeleiding: de "
+                              "klanken en ritmes van dat keyboard kent de app nog niet.",
+                              "This recording was made on a KN5000. You hear everything on a piano and without "
+                              "accompaniment: the app does not know that keyboard's sounds and rhythms yet."),
     "play_no_rhythm_name": ("Je hoort geen begeleiding: het ritme van deze opname staat niet op de kaart.",
                             "You hear no accompaniment: this recording's rhythm is not on the card."),
     "play_chords": ("Akkoorden voor de begeleiding", "Chords for the accompaniment"),
@@ -1063,6 +1072,8 @@ TEXTS = {
     "more_help": ("Hulp", "Help"),
     "language": ("Taal", "Language"),
     "info_model": ("Gemaakt op", "Made on"),
+    "model_kn5000": ("KN5000 (niet zeker of een KN7000 deze song kan laden)",
+                     "KN5000 (not sure that a KN7000 can load this song)"),
     "info_saved_with": ("Opgeslagen met", "Saved with"),
     "saved_three": ("3 BANK (alleen Reg Bank A, B en C)", "3 BANK (only reg banks A, B and C)"),
     "saved_all": ("ALL (alle {n} Reg Banks)", "ALL (all {n} reg banks)"),
@@ -1127,6 +1138,10 @@ TEXTS = {
                            "✓ Unpacked: {n} song files, readable to the end"),
     "chk_read_back": ("✓ Teruggelezen in de bibliotheek: {n} bestanden, byte voor byte gelijk",
                       "✓ Read back in the library: {n} files, identical byte for byte"),
+    "chk_kn5000": ("Let op: hier staan songs van een KN5000 op, een ouder keyboard. Je kunt ze in de app bekijken, "
+                   "maar het is niet zeker of een KN7000 ze kan laden. Probeer eerst één song.",
+                   "Note: this holds songs from a KN5000, an older keyboard. You can look at them in the app, but it "
+                   "is not sure that a KN7000 can load them. Try one song first."),
     "chk_unstable": ("{n} bestand(en) gaven één keer iets anders bij het lezen. Twee van de drie keer was het "
                      "hetzelfde, en dat staat nu in de bibliotheek. Lees de kaart of diskette voor de zekerheid "
                      "nog een keer in.\n\n{files}",

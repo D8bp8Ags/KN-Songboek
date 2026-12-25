@@ -21,8 +21,8 @@ from bisect import bisect_right
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from ..formats import composer, songdata, sqt
-from ..formats.rhythm import SOURCE_BUILTIN, SOURCE_CUSTOM, SOURCE_MEMORY, Rhythm
+from ..formats import composer, kn5000, songdata, sqt
+from ..formats.rhythm import SOURCE_MEMORY, SOURCE_NAMES, Rhythm
 
 TICKS_PER_BEAT = 96
 DRUM_MSB = (38, 120)                 # the drum kits of rhythms and of recordings
@@ -74,6 +74,7 @@ class Tune:
     events: List[Event] = field(default_factory=list)
     missing_rhythm: str = ""         # the built-in or custom rhythm that cannot be played, "" when complete
     rhythm: str = ""                 # own rhythm played along with a recording or a button
+    model: str = ""                  # the keyboard a recording was made on
     _times: List[Tuple[int, float, int]] = field(default_factory=list, repr=False)
 
     def finish(self) -> "Tune":
@@ -365,6 +366,8 @@ def _panel(song: sqt.SQTSong) -> Tuple[Dict[int, songdata.PartSound], bool]:
     """The sounds in the song's panel memory by part (0-15, 0x10 R1, 0x11 R2, 0x12 L), and whether its
     chord mode is one finger."""
     parts, one_finger = {}, False
+    if song.model == kn5000.MODEL:           # its sounds have numbers we cannot name yet: a piano, marked as a guess
+        return parts, one_finger
     try:
         for tag, d in songdata.blocks(song.record, 0x140):
             if tag <= 0x12 and len(d) >= 4:
@@ -388,7 +391,8 @@ def _track_part(number: int, events, auto: bool) -> int:
 def recording_tune(song: sqt.SQTSong, rhythm: Optional[Rhythm] = None,
                    styles: Sequence[composer.ComposerStyle] = ()) -> Tune:
     """A recorded song. rhythm: the rhythm in the song's settings; styles: the song's own rhythms."""
-    tune = Tune("recording", song.name, song.tempo or DEFAULT_TEMPO, song.beats * TICKS_PER_BEAT)
+    tune = Tune("recording", song.name, song.tempo or DEFAULT_TEMPO, song.beats * TICKS_PER_BEAT,
+                model=song.model)
     tracks = {n: list(sqt.iter_events(d)) for n, d in sorted(song.track_data.items())}
     auto = any(st in _ACCOMP for evs in tracks.values() for _, st, _ in evs)
     panel, one_finger = _panel(song)
@@ -398,8 +402,7 @@ def recording_tune(song: sqt.SQTSong, rhythm: Optional[Rhythm] = None,
         if own is not None and not any(p.slot in composer.MAIN_SLOTS for p in own.patterns):
             own = None
     if auto and own is None:
-        tune.missing_rhythm = (str(rhythm.label) if rhythm is not None and rhythm.source in
-                               (SOURCE_BUILTIN, SOURCE_CUSTOM, SOURCE_MEMORY) else "?")
+        tune.missing_rhythm = str(rhythm.label) if rhythm is not None and rhythm.source in SOURCE_NAMES else "?"
     chord_notes: List[Tuple[int, int]] = []
     for number, evs in tracks.items():
         for tick, st, d in evs:

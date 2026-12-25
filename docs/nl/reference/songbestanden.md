@@ -15,6 +15,10 @@ Gevonden op een echte kaart (15-11-2026, 2672 songbestanden, alle zonder fouten 
 | `I KD` / `IK D` | CMP, PMT, MSP, TM, SQT / EFC van KN6000-songs | zelfde koppen, elk deel raw deflate + adler32 |
 | `ZZ\0\0` | LSW van KN6000-songs | onverpakt |
 | `SSW-ACT-V01` | ACT | tekst (presentatiescript) |
+| `HK \0`, `H\0K\0`, `KN5000 SOUND RAM`, `ZZ\0\0HK` | PMT, CMP, TM, LSW van KN5000-songs | onverpakt, andere indeling |
+
+KN5000-songs hebben een eigen indeling, beschreven in `formats/kn5000.py` (`kind = "KN5000"`). Of een KN7000 ze kan
+laden is niet bekend.
 
 De KN7000 speelt KN6000-songs (`I KD`) gewoon af; KN Songboek leest ze ook (`kind = "ID"`).
 

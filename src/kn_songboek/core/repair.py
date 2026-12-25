@@ -55,6 +55,8 @@ def _kn6000_name(storage: Storage, files: Dict[str, str]) -> str:
         except Exception:
             continue
         raw = parts[0] if parts else b""
+        if ext == "LSW" and raw[:6] == b"ZZ\0\0HK":                       # KN5000: the name starts earlier
+            off = 0x22
         if (ext == "LSW" and raw[:2] == b"ZZ") or (ext == "PMT" and raw[:3] == b"IK "):
             name = raw[off:off + 16].split(b"\x00")[0].decode("latin-1").strip()
             if name:

@@ -115,7 +115,9 @@ def _parts(rec: bytes) -> List[PartSetting]:
 
 
 def read_styles(payload: bytes) -> List[ComposerStyle]:
-    """The three styles with every pattern that holds notes."""
+    """The three styles with every pattern that holds notes. A KN5000's notes are not read yet: no styles."""
+    if payload[:4] == b"H\0K\0":
+        return []
     if payload[:4] != b"TCMP" or len(payload) < VARS + N_VARS * VAR_SIZE:
         raise FormatError("not a composer file")
     out = []

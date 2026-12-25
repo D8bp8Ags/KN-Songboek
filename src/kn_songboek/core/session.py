@@ -297,6 +297,7 @@ class CardSession:
         """What there is to listen to in this song: its recordings and its buttons. When the buttons cannot
         be read, its own rhythms instead."""
         from ..formats import composer, container, sqt
+        from ..formats.kn5000 import is_kn5000
         from ..formats.rhythm import SOURCE_MEMORY, decode
         from . import playback
         fi, si = _idx(folder, song)
@@ -324,7 +325,9 @@ class CardSession:
                 r.name = r.name or s.name
                 out.tunes.append(playback.recording_tune(r, decode(r.rhythm_id, cmp) if r.rhythm_id is not None else None,
                                                          styles))
-        for b in self.panel_banks(folder, song):
+        # a KN5000's sounds are not known, so its buttons would all sound like the same piano: only recordings
+        old = "PMT" in paths and st.exists(paths["PMT"]) and is_kn5000(st.read(paths["PMT"]), "PMT")
+        for b in [] if old else self.panel_banks(folder, song):
             row = []
             for m in b.memories:
                 rhythm = decode(m.rhythm, cmp) if m.rhythm is not None else None

@@ -8,7 +8,7 @@ from typing import Dict, List, Optional, Tuple
 
 from ..core import KN7Error
 from ..core.playback import Button, rhythm_parts
-from ..formats import composer, songdata
+from ..formats import composer, kn5000, songdata
 from ..formats.rhythm import SOURCE_MEMORY, decode
 from .i18n import has_key, size_text
 
@@ -35,13 +35,12 @@ class SongDetails:
         return (x["name"] or self.t("cont_user_pad", n=x["user"])) if x["user"] else self.t("cont_builtin_pad")
 
     def _kn5000(self, slot: Slot) -> bool:
-        """True when one of the song's files is a KN5000 file (container.KN5000_MAGIC)."""
-        from ..formats import container
+        """True when one of the song's files is a KN5000 file (formats/kn5000.py)."""
         s = self.session
         try:
             files = s.song_details(*slot)["files"]
-            for f in files.values():
-                if f.get("bytes") and s.planned().read(f["path"])[:4] in container.KN5000_MAGIC:
+            for ext, f in files.items():
+                if f.get("bytes") and kn5000.is_kn5000(s.planned().read(f["path"]), ext):
                     return True
         except Exception:
             pass
@@ -113,7 +112,7 @@ class SongDetails:
         sounds = []
         for x in m.get("sounds") or []:
             ps = songdata.PartSound(**x)
-            kind = songdata.sound_kind(ps) or t("sound_bank", msb=ps.msb, lsb=ps.lsb, n=ps.program + 1)
+            kind = self._sound_name(ps)
             sounds.append((ps.part, t("part_long_" + ps.part), kind, ps.volume))
         rhythm, band = "", []                        # band: the instruments in one of the song's own rhythms
         if m.get("rhythm"):
@@ -187,7 +186,7 @@ class SongDetails:
         for key, label in (("rhythm", "info_rhythm"), ("meter", "info_meter"), ("tempo", "info_tempo"),
                            ("model", "info_model"), ("recorded", "info_recorded")):
             if x[key]:
-                rows.append((t(label), x[key]))
+                rows.append((t(label), t("model_kn5000") if x[key] == kn5000.MODEL else x[key]))
         if all_banks and banks:                          # which Reg Banks the song brings, and what is in them
             rows.extend(self._bank_rows(all_banks))
         if x["chord"]:                                   # TRAX1 = fingered, 1FINGR = one finger, or a mix
@@ -251,13 +250,20 @@ class SongDetails:
             return "%s%d (%d)" % (self.NOTE_NAMES[v % 12], v // 12 - 1, v)
         return str(v)
 
+    def _sound_name(self, s: songdata.PartSound) -> str:
+        if s.model:                                      # a KN5000: its own numbers, not named yet
+            if s.program >= kn5000.OWN_SOUND and not s.lsb:
+                return self.t("sound_own", n=s.program - kn5000.OWN_SOUND + 1)
+            return self.t("sound_number", model=s.model, n=s.program | s.lsb << 8)
+        return songdata.sound_kind(s) or self.t("sound_bank", msb=s.msb, lsb=s.lsb, n=s.program + 1)
+
     def _sounds_text(self, sounds) -> str:
         """"  ·  R1 Flute, R2 String Ensemble 1, L Warm Pad" for one button's parts. The GM name says what
         kind of sound it is; a bank we cannot name shows its numbers (bank 16, nr 5)."""
         parts = []
         for s in sounds:
             s = s if isinstance(s, songdata.PartSound) else songdata.PartSound(**s)
-            kind = songdata.sound_kind(s) or self.t("sound_bank", msb=s.msb, lsb=s.lsb, n=s.program + 1)
+            kind = self._sound_name(s)
             parts.append("%s %s" % (self.t("part_" + s.part), kind))
         return "  ·  " + ", ".join(parts) if parts else ""
 
@@ -346,6 +352,8 @@ class SongDetails:
     def tune_warning(self, tune) -> str:
         if not tune.missing_rhythm:
             return ""
+        if tune.model == kn5000.MODEL:
+            return self.t("play_no_rhythm_kn5000")
         if tune.kind == "button":
             return self.t("play_button_no_rhythm", name=tune.missing_rhythm)
         return self.t("play_no_rhythm", name=tune.missing_rhythm) if tune.missing_rhythm != "?" else self.t("play_no_rhythm_name")

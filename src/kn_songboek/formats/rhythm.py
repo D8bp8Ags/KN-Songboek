@@ -5,6 +5,8 @@ A song does not store a time signature. Its panel memory (SQT record +0x140, blo
 
     bits 20-22  source: 0 = built-in, 1 = MEMORY (COMPOSER MEMORY, the song's own .CMP),
                 2 = CUSTOM (the keyboard's 20 CUSTOM styles in its internal flash)
+                3, 4 = a KN5000's rhythm, built-in or from the song's .CMP (not in the files: given by
+                       formats/kn5000.py, so one number says everything here too)
     built-in    the low 12 bits are a style-ID; ``rhythm_table.INDEX`` folds it to a style
     MEMORY      the low bits are the style number 0-2 in the song's TCMP (.CMP) container
     CUSTOM      the low bits are the CUSTOM slot 0-19; that style is not on the SD card
@@ -26,7 +28,9 @@ from typing import Optional
 from .rhythm_table import INDEX, STYLES
 
 SOURCE_BUILTIN, SOURCE_MEMORY, SOURCE_CUSTOM = 0, 1, 2
-SOURCE_NAMES = {SOURCE_BUILTIN: "ingebouwd", SOURCE_MEMORY: "composer memory", SOURCE_CUSTOM: "custom"}
+SOURCE_KN5000, SOURCE_KN5000_MEMORY = 3, 4
+SOURCE_NAMES = {SOURCE_BUILTIN: "ingebouwd", SOURCE_MEMORY: "composer memory", SOURCE_CUSTOM: "custom",
+                SOURCE_KN5000: "KN5000", SOURCE_KN5000_MEMORY: "composer memory KN5000"}
 
 # TCMP (.CMP, COMPOSER MEMORY): 0x70-byte header, 3 style records of 0x80, 60 variation records of 0xE0
 TCMP_STYLES = 0x70
@@ -58,7 +62,9 @@ class Rhythm:
         """Short text for the user, e.g. 'Waltz' or 'Composer memory 2' or 'Custom 5'."""
         if self.name:
             return self.name
-        if self.source == SOURCE_MEMORY:
+        if self.source == SOURCE_KN5000:
+            return Text("rhythm_kn5000", "KN5000 rhythm {n}", n=self.number)
+        if self.source in (SOURCE_MEMORY, SOURCE_KN5000_MEMORY):
             return Text("rhythm_memory", "Composer memory {n}", n=self.number + 1)
         if self.source == SOURCE_CUSTOM:
             return Text("rhythm_custom", "Custom {n}", n=self.number + 1)
@@ -99,6 +105,9 @@ def decode(rhythm_id: int, cmp: Optional[bytes] = None) -> Rhythm:
         hit = tcmp_style(cmp, number)
         if hit:
             name, beats = hit
+    elif source == SOURCE_KN5000_MEMORY and cmp is not None:
+        from .kn5000 import variation
+        name, beats = variation(cmp, number) or (None, None)
     return Rhythm(rhythm_id, source, number, name, beats)
 
 
@@ -121,7 +130,7 @@ def song_rhythm(rhythm_id: Optional[int], storage=None, cmp_path: Optional[str] 
     if rhythm_id is None:
         return None
     cmp = None
-    if (rhythm_id >> 20) & 7 == SOURCE_MEMORY and storage is not None and cmp_path:
+    if (rhythm_id >> 20) & 7 in (SOURCE_MEMORY, SOURCE_KN5000_MEMORY) and storage is not None and cmp_path:
         from . import container
         try:
             cmp = container.parse(storage.read(cmp_path), "CMP").parts[0]

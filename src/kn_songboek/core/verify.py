@@ -33,6 +33,7 @@ class CopyCheck:
     song_files: int = 0                  #   song files seen
     read_back: int = 0                   # check 3: identical in the library
     not_unpacked: List[str] = field(default_factory=list)   # copied as they are; said in orange
+    kn5000: List[str] = field(default_factory=list)         # song files of a KN5000: readable, said apart
     unstable: List[str] = field(default_factory=list)       # read differently once; 2 of 3 reads agreed
 
     @property
@@ -73,6 +74,8 @@ def _unpack(path: str, data: bytes, check: CopyCheck) -> None:
         check.not_unpacked.append(path)
         return
     check.unpacked += 1
+    if got.kind == "KN5000":
+        check.kn5000.append(path)
     if got.kind in ("ID", "K1"):                        # deflate with adler32: checked in inflate_part
         check.checksum += 1
 
