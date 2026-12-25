@@ -158,7 +158,8 @@ def played_chords(notes: Sequence[Tuple[int, int]], one_finger: bool = False) ->
 
 
 def to_chord(key: int, chord: Chord) -> int:
-    """A rhythm's note (recorded in C major) moved to the chord being played, by the shortest way."""
+    """A rhythm's note (recorded in C major) moved to the chord being played: up for C to G sharp, down for
+    A, A sharp and B, as the keyboard does."""
     root, kind = chord
     step = key % 12
     if step == 4 and kind in ("m", "m7", "m7b5"):
@@ -169,7 +170,7 @@ def to_chord(key: int, chord: Chord) -> int:
         key -= 1
     elif step == 11 and kind in ("7", "m7", "m7b5"):
         key -= 1
-    return key + (root if root <= 5 else root - 12)
+    return key + (root if root <= 8 else root - 12)
 
 
 # ------------------------------------------------------------------------------------------ sounds

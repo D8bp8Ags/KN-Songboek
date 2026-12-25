@@ -53,6 +53,7 @@ class ChordTests(unittest.TestCase):
         self.assertEqual([playback.to_chord(k, (9, "m")) for k in (60, 64, 67)], [57, 60, 64])
         self.assertEqual([playback.to_chord(k, (0, "7")) for k in (64, 71)], [64, 70])
         self.assertEqual(playback.to_chord(64, (0, "maj7")), 64)
+        self.assertEqual([playback.to_chord(36, (r, "")) for r in (7, 8, 9, 11)], [43, 44, 33, 35])    # up to G sharp, then down
 
 
 class RecordingTests(unittest.TestCase):
@@ -108,7 +109,7 @@ class ButtonTests(unittest.TestCase):
         self.assertEqual((t.kind, t.tempo, t.rhythm, t.missing_rhythm, t.length), ("button", 90, "MY RHYTHM", "", 9 * 384))
         self.assertEqual([(v.part, v.sound) for v in t.voices],
                          [("style1", ""), ("style2", "Finger Bass"), ("R1", "Flute"), ("R2", "Violin"), ("L", "String Ensemble 1")])
-        self.assertEqual([k for _, k in notes(t, 1)], [36, 33, 41, 31] * 2)           # the bass follows C, Am, F, G
+        self.assertEqual([k for _, k in notes(t, 1)], [36, 33, 41, 43] * 2)           # the bass follows C, Am, F, G
         self.assertLess(max(n[0] for n in notes(t, 2)), 4 * 384)                      # first half RIGHT 1,
         self.assertGreaterEqual(min(n[0] for n in notes(t, 3)), 4 * 384)              # second half RIGHT 2
         self.assertTrue(t.voices[1].sure)
