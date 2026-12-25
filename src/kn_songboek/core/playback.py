@@ -29,9 +29,16 @@ DRUM_MSB = (38, 120)                 # the drum kits of rhythms and of recording
 GM2_MSB = 121
 DEFAULT_TEMPO = 120
 
-# Drum keys that are not the General MIDI ones -> the General MIDI drum. Worked out from where in the bar
-# they are played (2026-12, 38 rhythms and one recording); not yet compared with the keyboard itself.
-RHYTHM_DRUMS = {0: 38, 10: 38, 11: 36, 18: 42, 19: 51, 24: 40, 28: 69, 99: 75, 104: 70, 111: 42}
+# Drum keys that are not the General MIDI ones -> the General MIDI drum that comes nearest (0: no sound). The
+# keys of a rhythm follow the keyboard's Standard Kit 1, which most kits share; checked against where in the bar
+# they are played in the own rhythms of 2 collections (2026-12). The effects kit has other sounds on its keys:
+# those, and the keys of recordings, are worked out from their place in the bar only.
+RHYTHM_DRUMS = {**dict.fromkeys((0, 1, *range(117, 128)), 0), 2: 40, 3: 45, 4: 47, 5: 50, 6: 54, 7: 36, 8: 38, 9: 49,
+                10: 82, 11: 38, 18: 42, 19: 42, 20: 42, 21: 46, 24: 40, 25: 38, 26: 39, 89: 52, 92: 63, 93: 64, 94: 62,
+                95: 63, 96: 64, 97: 60, 98: 60, 99: 61, 100: 65, 101: 66, 104: 82, 105: 82, 106: 70, 107: 70, 108: 54,
+                109: 54, 110: 76, **dict.fromkeys(range(111, 117), 56)}
+EFFECTS_KIT = 56                     # program
+EFFECTS_DRUMS = {0: 38, 111: 42}
 RECORDING_DRUMS = {37: 41, 40: 38, 41: 42, 42: 49, 43: 45, 45: 47, 50: 36, 61: 70}
 
 Chord = Tuple[int, str]              # (root 0..11, kind from CHORDS)
@@ -225,7 +232,9 @@ class _Band:
             elif kind == 0x9 and d[1] & 0x7F:
                 key, until = d[0] & 0x7F, tick + max(1, d[3] * TICKS_PER_BEAT + d[2])
                 if self.tune.voices[v].drums:
-                    key = RHYTHM_DRUMS.get(key, key)
+                    key = (EFFECTS_DRUMS if p.parts[part].program == EFFECTS_KIT else RHYTHM_DRUMS).get(key, key)
+                    if not key:
+                        continue
                 else:
                     chord = chord_at(tick)
                     if chord is None:

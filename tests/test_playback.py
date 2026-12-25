@@ -132,6 +132,15 @@ class ButtonTests(unittest.TestCase):
         self.assertEqual(t.length, 9 * 288)
         self.assertEqual(len([n for n in notes(t, 4) if n[0] == 288]), 3)             # a new chord every three beats
 
+    def test_drums_of_a_rhythm(self):
+        """Key 111 is a cowbell and key 0 silent, but not in the effects kit."""
+        beat = b"\xf4\x00\x90\x6f\x64\x08\x00\x00\x90\x00\x64\x08\x00\x00\xf4\xf4\xf4\xf5"
+        for program, want in ((0, {56}), (playback.EFFECTS_KIT, {42, 38})):
+            style = composer.read_styles(tcmp({0: beat}))[0]
+            style.patterns[0].parts[0].program = program
+            t = playback.button_tune(button(rhythm_=OWN, style=style))
+            self.assertEqual({k for _, k in notes(t, 0)}, want)
+
     def test_melodies_fill_their_bars(self):
         for melody, beats in ((playback.MELODY_4, 4), (playback.MELODY_3, 3)):
             self.assertEqual([sum(n for _, _, n in bar) for bar in melody], [beats] * 8)
