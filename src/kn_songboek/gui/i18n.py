@@ -534,6 +534,50 @@ TEXTS = {
     "cont_drum_kit": ("Drumkit: {name}", "Drum kit: {name}"),
     "cont_unreadable": ("{ext}: niet te lezen", "{ext}: cannot be read"),
     "cont_home_page": ("Homepage-afbeelding", "Home page picture"),
+    "act.play": ("Song afspelen…", "Play song…"),
+    "play_title": ("Song afspelen", "Play song"),
+    "play_start": ("Afspelen", "Play"),
+    "play_stop": ("Stoppen", "Stop"),
+    "play_place": ("Plaats in de song", "Place in the song"),
+    "play_volume": ("Geluid", "Volume"),
+    "play_tracks": ("Wat je hoort (haal een vinkje weg om iets stil te zetten):",
+                    "What you hear (untick something to silence it):"),
+    "play_recording": ("Opname: {name}", "Recording: {name}"),
+    "play_rhythm": ("Eigen ritme: {name}", "Own rhythm: {name}"),
+    "play_about_recording": ("De opname zoals die in de song staat, tempo {tempo}.",
+                             "The recording as it is in the song, tempo {tempo}."),
+    "play_with_rhythm": ("Het eigen ritme \"{name}\" speelt mee met de opgenomen akkoorden.",
+                         "The own rhythm \"{name}\" plays along with the recorded chords."),
+    "play_about_rhythm": ("Het ritme uit de song: intro, de vier variaties en het einde, met de akkoorden C, Am, F en G. "
+                          "Tempo {tempo}.",
+                          "The rhythm in the song: intro, the four variations and the ending, with the chords C, Am, F "
+                          "and G. Tempo {tempo}."),
+    "play_no_rhythm": ("Je hoort geen begeleiding. Deze opname gebruikt het ritme \"{name}\", en de noten daarvan zitten "
+                       "in het keyboard, niet op de kaart.",
+                       "You hear no accompaniment. This recording uses the rhythm \"{name}\", and its notes are in the "
+                       "keyboard, not on the card."),
+    "play_no_rhythm_name": ("Je hoort geen begeleiding: het ritme van deze opname staat niet op de kaart.",
+                            "You hear no accompaniment: this recording's rhythm is not on the card."),
+    "play_chords": ("Akkoorden voor de begeleiding", "Chords for the accompaniment"),
+    "play_rhythm_part": ("Ritme, partij {n}", "Rhythm, part {n}"),
+    "play_part": ("Partij {n}", "Part {n}"),
+    "play_drums": ("drums", "drums"),
+    "play_note": ("De computer speelt hetzelfde soort instrument. Op het keyboard klinkt het mooier en een beetje anders.",
+                  "The computer plays the same kind of instrument. On the keyboard it sounds better and a little "
+                  "different."),
+    "play_note_orange": ("Oranje: niet zeker of dit dezelfde klank, trommel of variatie is als op het keyboard.",
+                         "Orange: not sure this is the same sound, drum or variation as on the keyboard."),
+    "play_nothing": ("In \"{name}\" zit geen opname en geen eigen ritme, dus er is niets om af te spelen. De song "
+                     "bevat alleen instellingen voor het keyboard.",
+                     "\"{name}\" holds no recording and no own rhythm, so there is nothing to play. The song only has "
+                     "settings for the keyboard."),
+    "play_not_installed": ("Het geluid is niet geïnstalleerd, dus afspelen kan nog niet.\n\nVoor als je hulp vraagt: "
+                           "installeer de extra \"sound\" (uv sync --extra gui --extra sound).",
+                           "The sound part is not installed, so playing is not possible yet.\n\nIf you ask someone "
+                           "for help, show them this: install the extra \"sound\" (uv sync --extra gui --extra sound)."),
+    "play_no_output": ("Deze computer heeft nu geen luidspreker of koptelefoon om op af te spelen.",
+                       "This computer has no loudspeaker or headphones to play on right now."),
+    "err.song_unreadable": ("{path} kan niet gelezen worden: {detail}", "{path} cannot be read: {detail}"),
     "act.duplicates": ("Dubbele songs…", "Duplicate songs…"),
     "dups_found": ("{n} overbodige kopie(ën) gevonden", "{n} redundant copy/copies found"),
     "dups_none": ("Geen dubbele songs gevonden.", "No duplicate songs found."),

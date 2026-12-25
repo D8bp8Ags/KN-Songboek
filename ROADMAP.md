@@ -72,6 +72,7 @@ Legenda: **[x]** klaar · **[ ]** te doen · *(?)* hangt af van iets dat nog uit
 - [x] SQT uitlezen: songnaam, sporen, tempo, tellen, noten *(CLI `show`, `CardSession.song_details`)*
 - [ ] SQT → Standard MIDI File exporteren *(gewenst door de gebruiker, later)*
 - [ ] CMP-begeleidingspatronen → MIDI exporteren
+- [ ] Song afspelen op de computer: opnames en eigen ritmes *(proef; toetsen van de trommels en de gekozen variatie nog op het keyboard nagaan)*
 - [x] PMT: panel memories tonen *(banken, namen, tempo; ritmenaam nog niet)*
 - [x] CMP: styles tonen *(namen en variatienamen)*
 - [ ] CMP: styles los exporteren/importeren tussen songs

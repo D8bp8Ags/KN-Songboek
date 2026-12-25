@@ -3,7 +3,7 @@
     python tools/build_app.py            build for this computer (macOS, Windows or Linux)
     python tools/build_app.py --zip      also pack the result into one file to download (in dist/)
 
-Needs: pip install ".[gui]" pyinstaller pillow
+Needs: pip install ".[gui]" PySide6-Addons pyinstaller pillow, and pip install --no-deps tinysoundfont
 The manual (docs/nl, docs/en, with pictures) goes into the app, so the ?-button works without the repository.
 The result lands in dist/. GitHub builds it on every push (.github/workflows/build.yml).
 """
@@ -62,6 +62,7 @@ def main(argv) -> int:
            "--specpath", build,
            "--distpath", dist,
            *manual(data_sep),
+           "--add-data", os.path.join(ROOT, "src", "kn_songboek", "sounds") + data_sep + os.path.join("kn_songboek", "sounds"),
            # only what the app uses: keeps the download small
            "--exclude-module", "tkinter", "--exclude-module", "unittest", "--exclude-module", "pytest"]
     if sys.platform == "darwin":

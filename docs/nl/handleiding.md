@@ -447,6 +447,16 @@ op een song. Rechts zie je dan alles wat erin zit: het ritme, de maatsoort, wat 
 knoppen van de Reg Banks, en ook eigen ritmes, pads en eigen klanken als die er zijn. Zie ook
 [hoofdstuk 2](#informatie-over-de-song-rechts). Is het paneel te smal? Sleep dan de rand ernaast.
 
+### Een song afspelen op de computer
+
+Klik op een song en kies **Extra › Song afspelen…** (ook via **Meer…** of rechtsklik op de song). Je kunt luisteren
+naar wat er in de song is ingespeeld, en naar een eigen ritme als dat erin zit. Zitten er meer dingen in, dan kies
+je bovenin wat je wilt horen. Klik op **Afspelen**; met het vinkje voor een instrument zet je het stil.
+
+De computer speelt hetzelfde soort instrument als het keyboard, maar het klinkt niet precies zo. Wat oranje is, is
+niet zeker. Gebruikt een opname een ritme dat in het keyboard zelf zit, dan hoor je geen begeleiding: die noten
+staan niet op de kaart. Zitten er alleen instellingen in de song, dan is er niets om af te spelen.
+
 ## 9. Iets misgegaan? Een back-up terugzetten
 
 Elke keer dat je op **Op kaart zetten** klikt, maakt het programma eerst een back-up op de computer. Zo kun je

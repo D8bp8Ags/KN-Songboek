@@ -304,12 +304,27 @@ def chevron(p: P) -> None:
     p.drawPath(path)
 
 
+def play(p: P) -> None:
+    """Song afspelen: the triangle."""
+    path = QPainterPath()
+    path.moveTo(7.5, 4.5)
+    path.lineTo(19, 12)
+    path.lineTo(7.5, 19.5)
+    path.closeSubpath()
+    p.fillPath(path, p.pen().color())
+    p.drawPath(path)
+
+
+def stop(p: P) -> None:
+    p.fillRect(QRectF(6, 6, 12, 12), p.pen().color())
+
+
 DRAW: Dict[str, Callable[[P], None]] = {
     "card": card, "card_new": card_new, "library": library, "put_on_card": put_on_card, "back": back,
     "undo": undo, "redo": redo, "move": move, "copy": copy, "rename": rename, "remove": remove, "info": info,
     "folder_new": folder_new, "put_in_folder": put_in_folder, "search": search, "filter": filter, "tip": tip,
     "star": star, "history": history, "printer": printer, "table": table, "two_cards": two_cards,
-    "restore": restore, "check": check, "chevron": chevron,
+    "restore": restore, "check": check, "chevron": chevron, "play": play, "stop": stop,
 }
 
 _bg: Optional[QColor] = None

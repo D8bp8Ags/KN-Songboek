@@ -431,7 +431,7 @@ class MainWindow(QMainWindow):
         if not self.selected_slots():
             return
         m = QMenu(self)
-        for key in ("move", "copy", "rename", "delete"):
+        for key in ("move", "copy", "rename", "delete", None, "play"):
             m.addSeparator() if key is None else m.addAction(self.acts[key])
         m.exec(self.songs.viewport().mapToGlobal(pos))
 
@@ -940,7 +940,7 @@ class MainWindow(QMainWindow):
             ("new_folder", "Ctrl+Shift+N", self._new_folder),
             ("rename_folder", "Shift+F2", self._rename_folder),
             ("check", None, self._check), ("repair", None, p.repair), ("check_card", "Ctrl+K", self._check_card),
-            ("duplicates", None, self._duplicates),
+            ("duplicates", None, self._duplicates), ("play", None, self._play),
             ("open_other", "Ctrl+Shift+O", self._open_other), ("close_other", None, p.close_other),
             ("lists", "Ctrl+L", lambda: None), ("history", None, lambda: None),     # on/off, see below
             ("library", "Ctrl+Shift+L", self._toggle_library), ("start", QKeySequence.Back, self.go_start),
@@ -985,7 +985,7 @@ class MainWindow(QMainWindow):
                            ("edit", ["undo", "redo", None, "find", "select_all", None, "rename", "move", "copy",
                                      "delete", None, "new_folder", "rename_folder"]),
                            ("view", ["library", "lists", "history", None, "info_panel", "info_detail"]),
-                           ("tools", ["duplicates", None, "check_card", "backups"])]:
+                           ("tools", ["play", "duplicates", None, "check_card", "backups"])]:
             m = mb.addMenu("")
             for n in names:
                 if n is None:
@@ -1417,6 +1417,7 @@ class MainWindow(QMainWindow):
         for key in ("move", "copy", "delete"):
             self.acts[key].setEnabled(n > 0)
         self.acts["rename"].setEnabled(n == 1)
+        self.acts["play"].setEnabled(n == 1)
         self.acts["rename_folder"].setEnabled(on and self.presenter.folder is not None)
         for key in ("find", "new_folder"):
             self.acts[key].setEnabled(on)
@@ -1425,7 +1426,7 @@ class MainWindow(QMainWindow):
     def set_actions(self, a: Actions) -> None:
         t = self.presenter.t
         for key in ("backups", "export", "rename", "rename_folder", "move", "copy",
-                    "delete", "check", "repair", "check_card", "open_other", "close_other", "lists", "duplicates"):
+                    "delete", "check", "repair", "check_card", "open_other", "close_other", "lists", "duplicates", "play"):
             self.acts[key].setEnabled(a.card)
         self._export_acts()
         for key in ("check", "repair", "check_card"):      # a new card is not on a card yet: nothing to check
@@ -1590,6 +1591,29 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, self.presenter.t("act.duplicates"), self.presenter.t("dups_none"))
             return
         DuplicatesDialog(self, rows).exec()
+
+    def _play(self) -> None:
+        """Extra › Song afspelen: listen to the selected song's recording or own rhythm (gui/player.py)."""
+        p, t = self.presenter, self.presenter.t
+        slots = self.selected_slots()
+        if len(slots) != 1 or p.session is None:
+            return
+        from . import player
+        tunes = p.tunes(slots[0])
+        if tunes is None:
+            return
+        name = p.session.db.song(slots[0][0] - 1, slots[0][1] - 1).name
+        if not tunes:
+            QMessageBox.information(self, t("play_title"), t("play_nothing", name=name))
+        elif not player.available():
+            QMessageBox.information(self, t("play_title"), t("play_not_installed"))
+        else:
+            QApplication.setOverrideCursor(Qt.WaitCursor)       # the first time the instruments are read
+            try:
+                dlg = player.PlayDialog(self, name, tunes)
+            finally:
+                QApplication.restoreOverrideCursor()
+            dlg.exec()
 
     def _copy_library(self):
         """Meer… › Kopie van de bibliotheek maken: choose the USB stick or disk, then copy with checks."""

@@ -711,12 +711,12 @@ class MoreDialog(QDialog):
 
     TILE_ICONS = {"lists": "star", "duplicates": "copy", "history": "history", "export": "printer",
                   "open_other": "two_cards", "library": "library", "backups": "restore",
-                  "check_card": "check", "copy_library": "library"}
+                  "check_card": "check", "copy_library": "library", "play": "play"}
     # The menu bar holds every command (macOS convention); "Meer…" only the ones a player uses now and then,
     # with the same names, so a tile and its menu item are recognisably the same thing. Opening a card
     # by hand, choosing the library, a second card alongside (needs two card readers) and the
     # language stay in the menu bar only.
-    GROUPS = [("more_play", ["lists", "history", "duplicates"]),
+    GROUPS = [("more_play", ["play", "lists", "history", "duplicates"]),
               ("more_card", ["export", "library"]),
               ("more_help", ["backups", "copy_library", "check_card"])]
 

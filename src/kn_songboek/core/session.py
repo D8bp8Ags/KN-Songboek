@@ -290,6 +290,44 @@ class CardSession:
         out.update(self._song_contents(files, st))
         return out
 
+    def tunes(self, folder: int, song: int) -> list:
+        """What there is to listen to in this song (core/playback.Tune): its recordings, then its own rhythms
+        that a button uses, at that button's tempo (a song always stores three, often unused ones). Empty: nothing."""
+        from ..formats import composer, container, sqt
+        from ..formats.rhythm import SOURCE_MEMORY, decode
+        from . import playback
+        fi, si = _idx(folder, song)
+        s = self.db.song(fi, si)
+        if not s.used:
+            raise SlotError(Text("song_empty", "folder {folder} song {song} is empty", folder=folder, song=song))
+        st, paths = self.planned(), layout.song_paths(fi, si, s)
+
+        def read(ext: str, reader):
+            """reader(parts of the file), None when the song has no such file."""
+            if ext not in paths or not st.exists(paths[ext]):
+                return None
+            try:
+                return reader(container.parse(st.read(paths[ext]), ext).parts)
+            except ValueError as e:         # a damaged or unknown file: said as an error, not as "nothing"
+                raise KN7Error(Text("song_unreadable", "{path} cannot be read: {detail}", path=paths[ext],
+                                    detail=str(e))) from e
+
+        recorded = read("SQT", lambda q: sqt.read_songs(q[0], q[1] if len(q) > 1 else b"")) or []
+        cmp = read("CMP", lambda q: q[0])
+        styles = [x for x in read("CMP", lambda q: composer.read_styles(q[0])) or [] if x.patterns]
+        out = []
+        for r in recorded:
+            if r.notes:
+                r.name = r.name or s.name
+                out.append(playback.recording_tune(r, decode(r.rhythm_id, cmp) if r.rhythm_id is not None else None, styles))
+        used: Dict[int, Optional[int]] = {}
+        banks = self.panel_banks(folder, song)
+        for m in [m for b in banks for m in b.memories]:
+            if m.rhythm is not None and (m.rhythm >> 20) & 7 == SOURCE_MEMORY:
+                used.setdefault((m.rhythm & 0xFFFFF) + 1, m.tempo)
+        shown = [x for x in styles if x.number in used or not banks]      # no readable buttons: show them all
+        return out + [playback.rhythm_tune(x, used.get(x.number)) for x in shown]
+
     def set_titles(self, folder: int, song: int) -> List[str]:
         """The songs a diskette's full set holds panel memories for ("Annie's Song", ...); empty for an
         ordinary song or when the PMT cannot be read."""

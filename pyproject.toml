@@ -13,6 +13,9 @@ dependencies = []
 
 [project.optional-dependencies]
 gui = ["PySide6-Essentials>=6.5"]
+# listening to songs (gui/player.py). tinysoundfont asks for PyAudio, which the app does not use: uv leaves it
+# out (see [tool.uv]); with pip: pip install PySide6-Addons && pip install --no-deps tinysoundfont
+sound = ["PySide6-Addons>=6.5", "tinysoundfont>=0.3.7"]
 dev = ["pytest>=7", "ruff", "mypy"]
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.5"]
 
@@ -24,6 +27,12 @@ kn-songboek = "kn_songboek.gui.qt_app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+kn_songboek = ["sounds/*"]
+
+[tool.uv]
+override-dependencies = ["pyaudio; sys_platform == 'never'"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

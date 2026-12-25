@@ -441,6 +441,16 @@ right you then see everything that is in it: the rhythm, the time signature, wha
 of the Reg Banks, and also own rhythms, pads and own sounds if there are any. See also
 [chapter 2](#song-information-on-the-right). Is the panel too narrow? Then drag the edge next to it.
 
+### Playing a song on the computer
+
+Click a song and choose **Tools › Play song…** (also in **More…**, or right-click the song). You can listen to what
+has been recorded in the song, and to an own rhythm if it has one. If there is more than one, choose at the top what
+you want to hear. Click **Play**; the tick in front of an instrument silences it.
+
+The computer plays the same kind of instrument as the keyboard, but it does not sound exactly the same. What is
+orange is not certain. If a recording uses a rhythm that is built into the keyboard, you hear no accompaniment: those
+notes are not on the card. If the song only holds settings, there is nothing to play.
+
 ## 9. Something went wrong? Restoring a back-up
 
 Every time you click **Put on card**, the program first makes a back-up on the computer. That way you can always

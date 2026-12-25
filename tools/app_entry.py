@@ -6,6 +6,17 @@ window, to see how it looks on that system."""
 import sys
 
 
+def sound_ok() -> bool:
+    """Make a second of sound from a tiny tune: the instruments and the synthesizer are in the app."""
+    from kn_songboek.core import playback, synth
+    from kn_songboek.gui import player
+    if not player.available():
+        return False
+    tune = playback.Tune("rhythm", "", 120, 192, [playback.Voice("1", "")],
+                         [(0, 1, "program", 0, 0, 0), (0, 5, "on", 0, 60, 100), (96, 4, "off", 0, 60, 0)]).finish()
+    return any(synth.Renderer(tune, 44100).render(44100))
+
+
 def self_test(argv) -> int:
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
@@ -27,8 +38,9 @@ def self_test(argv) -> int:
         print("self-test: screenshot %s" % ("saved" if loop_done[0] else "FAILED"), flush=True)
     manual = HelpDialog(win, "start")
     ok = bool(manual.text)
-    print("self-test: window ok, manual %s" % ("ok" if ok else "MISSING"), flush=True)
-    return 0 if ok else 1
+    sound = sound_ok()
+    print("self-test: window ok, manual %s, sound %s" % ("ok" if ok else "MISSING", "ok" if sound else "MISSING"), flush=True)
+    return 0 if ok and sound else 1
 
 
 if __name__ == "__main__":

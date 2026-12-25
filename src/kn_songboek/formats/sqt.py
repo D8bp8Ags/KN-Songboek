@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, Iterator, List, Optional, Tuple
 
 from .rhythm import panel_rhythm_id
 
@@ -62,6 +62,8 @@ class SQTSong:
     tracks: List[Track] = field(default_factory=list)
     panel_tempo: Optional[int] = None   # tempo set in the song's panel memory
     rhythm_id: Optional[int] = None     # 24-bit rhythm in the panel memory (formats/rhythm.py)
+    record: bytes = field(default=b"", repr=False)                         # the song record (part 1)
+    track_data: Dict[int, bytes] = field(default_factory=dict, repr=False)  # track number -> its events
 
 
     @property
@@ -106,6 +108,27 @@ def _chain(cells: bytes, first: int) -> List[bytes]:
         out.append(cell[5:])
         n = struct.unpack_from("<H", cell, 3)[0]
     return out
+
+
+def iter_events(data: bytes) -> Iterator[Tuple[int, int, bytes]]:
+    """The events of one track as (time in ticks from the start, status, data bytes). A beat is
+    TICKS_PER_BEAT ticks; the tick byte counts from the last beat mark. Stops at the end mark or at
+    anything it does not know; parse_track tells which (Track.complete)."""
+    i, beat = 0, 0
+    while i < len(data):
+        b = data[i]
+        if b == 0x81:
+            beat += 1
+            i += 1
+            continue
+        if b >= 0x80 or i + 1 >= len(data):
+            return                 # end of track (0x82) or unknown layout
+        status = data[i + 1]
+        n = event_length(status)
+        if n is None or i + 2 + n > len(data):
+            return
+        yield beat * TICKS_PER_BEAT + b, status, data[i + 2:i + 2 + n]
+        i += 2 + n
 
 
 def parse_track(number: int, data: bytes, cells: int) -> Track:
@@ -164,12 +187,13 @@ def read_songs(part1: bytes, part2: bytes = b"") -> List[SQTSong]:
             continue
         name = r[0x100:0x110].split(b"\0")[0].decode("latin-1").rstrip()
         song = SQTSong(i + 1, "" if set(name) <= {"_"} else name, model, panel_tempo=panel_tempo(r),
-                       rhythm_id=panel_rhythm_id(r))
+                       rhythm_id=panel_rhythm_id(r), record=r)
         for tn in range(N_TRACKS):
             first = struct.unpack_from("<H", r, 0xD0 + 3 * tn + 1)[0]
             if first == 0xFFFF:
                 continue
             chain = _chain(part2, first)
+            song.track_data[tn + 1] = b"".join(chain)
             song.tracks.append(parse_track(tn + 1, b"".join(chain), len(chain)))
         songs.append(song)
     return songs

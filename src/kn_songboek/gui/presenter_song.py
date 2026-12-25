@@ -279,3 +279,40 @@ class SongDetails:
             name = b.name or max(set(used), key=used.count)
             rows.append((t("info_bank", bank=b.label), t("bank_used", name=name, n=len(used))))
         return rows
+
+    # ------------------------------------------------------------ listening (core/playback.py, gui/player.py)
+    def tunes(self, slot: Slot) -> Optional[list]:
+        """What there is to listen to in this song; None when it could not be read (the error has been shown)."""
+        got = self._guard(self.session.tunes, *slot)
+        return None if got is FAIL else got
+
+    def tune_title(self, tune) -> str:
+        return self.t("play_" + tune.kind, name=tune.name or self.t("noname"))
+
+    def tune_about(self, tune) -> str:
+        if tune.kind == "rhythm":
+            return self.t("play_about_rhythm", tempo=tune.tempo)
+        about = self.t("play_about_recording", tempo=tune.tempo)
+        return about + " " + self.t("play_with_rhythm", name=tune.rhythm) if tune.rhythm else about
+
+    def tune_warning(self, tune) -> str:
+        if not tune.missing_rhythm:
+            return ""
+        return self.t("play_no_rhythm", name=tune.missing_rhythm) if tune.missing_rhythm != "?" else self.t("play_no_rhythm_name")
+
+    def voice_line(self, voice) -> Tuple[str, bool]:
+        """A track in words, and whether it is sure: ("Linkerhand - Clean Guitar", True)."""
+        t = self.t
+        if voice.chords:
+            return t("play_chords"), False
+        if voice.part in ("R1", "R2", "L"):
+            part = t("part_long_" + voice.part)
+        elif voice.part.startswith("style"):
+            part = t("play_rhythm_part", n=voice.part[5:])
+        else:
+            part = t("play_part", n=voice.part)
+        return "%s - %s" % (part, t("play_drums") if voice.drums else voice.sound), voice.sure
+
+    def tune_note(self, tune) -> str:
+        note = self.t("play_note")
+        return note if all(v.sure for v in tune.voices) else note + " " + self.t("play_note_orange")

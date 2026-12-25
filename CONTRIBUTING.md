@@ -6,7 +6,7 @@ Python-package heet `kn_songboek`.
 ## Opzetten
 
 ```bash
-uv sync --extra gui --extra dev
+uv sync --extra gui --extra sound --extra dev
 uv run kn-songboek
 ```
 
@@ -83,7 +83,8 @@ het openen. Verhoog eerst `__version__` in `src/kn_songboek/__init__.py`.
 Zelf bouwen kan ook, op de computer waarvoor je bouwt (een Mac bouwt geen .exe):
 
 ```bash
-pip install ".[gui]" pyinstaller pillow
+pip install ".[gui]" PySide6-Addons pyinstaller pillow
+pip install --no-deps tinysoundfont      # het geluid; PyAudio is niet nodig
 python tools/build_app.py --zip      # resultaat in dist/
 ```
 
