@@ -12,10 +12,13 @@ license = {text = "MIT"}
 dependencies = []
 
 [project.optional-dependencies]
-gui = ["PySide6-Essentials>=6.5"]
+# Qt 6.10 and later need macOS 13, and many Macs with an Intel processor stay on macOS 12: those get Qt 6.9
+gui = ["PySide6-Essentials>=6.5",
+       "PySide6-Essentials<6.10; sys_platform == 'darwin' and platform_machine == 'x86_64'"]
 # listening to songs (gui/player.py). tinysoundfont asks for PyAudio, which the app does not use: uv leaves it
 # out (see [tool.uv]); with pip: pip install PySide6-Addons && pip install --no-deps tinysoundfont
-sound = ["PySide6-Addons>=6.5", "tinysoundfont>=0.3.7"]
+sound = ["PySide6-Addons>=6.5", "PySide6-Addons<6.10; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+         "tinysoundfont>=0.3.7"]
 dev = ["pytest>=7", "ruff", "mypy"]
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.5"]
 

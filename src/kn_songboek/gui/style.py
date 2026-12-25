@@ -162,6 +162,17 @@ QPushButton#regbtn { background: %(chip)s; color: %(text)s; border: 1px solid tr
     padding: 4px 6px; min-height: 40px; text-align: left; font-size: %(regbtn)dpx; }
 QPushButton#regbtn:checked { background: %(note_bg)s; color: %(note_text)s; border: 1px solid %(accent)s; }
 QPushButton#regbtn[empty="true"] { color: %(muted)s; }
+QPushButton#playchoice { background: %(chip)s; color: %(text)s; border: 1px solid transparent; border-radius: 6px;
+    padding: 4px 10px; min-height: 44px; text-align: left; font-size: %(playchoice)dpx; }
+QPushButton#playchoice:hover { border: 1px solid %(accent)s; }
+QPushButton#playchoice:checked { background: %(note_bg)s; color: %(note_text)s; border: 1px solid %(accent)s; }
+QPushButton#playchoice:disabled { color: %(muted)s; }
+QFrame#player { background: %(band)s; border: 1px solid %(card_border)s; border-radius: 8px; }
+QFrame#player QLabel { background: transparent; }
+QPushButton#playround { background: %(accent)s; border: none; border-radius: 24px; padding: 0; min-height: 0; }
+QPushButton#playround:hover { background: %(accent_hover)s; }
+QPushButton#playround:disabled { background: %(line)s; }
+QFrame#playpopup { border: 1px solid %(muted)s; }
 QLabel#regdetail { border: 1px solid %(line)s; border-radius: 6px; padding: 6px 8px; }
 """
 
@@ -216,7 +227,7 @@ def on_change(callback) -> None:
 
 
 def _restyle(app) -> None:
-    text = sheet(_sizes() + COLOURS % dict(colours(app), regbtn=13))
+    text = sheet(_sizes() + COLOURS % dict(colours(app), regbtn=13, playchoice=16))
     if app.styleSheet() != text:
         app.setStyleSheet(text)
         for cb in list(_listeners):

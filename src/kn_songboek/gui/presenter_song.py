@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Dict, List, Optional, Tuple
 
 from ..core import KN7Error
+from ..core.playback import Button
 from ..formats import songdata
 from .i18n import has_key, size_text
 
@@ -281,15 +282,53 @@ class SongDetails:
         return rows
 
     # ------------------------------------------------------------ listening (core/playback.py, gui/player.py)
-    def tunes(self, slot: Slot) -> Optional[list]:
-        """What there is to listen to in this song; None when it could not be read (the error has been shown)."""
-        got = self._guard(self.session.tunes, *slot)
+    def listening(self, slot: Slot, quiet: bool = False):
+        """What there is to listen to in this song (playback.Listening); None when it could not be read (the
+        error has been shown, unless quiet)."""
+        if quiet:
+            try:
+                return self.session.listening(*slot)
+            except (KN7Error, OSError, ValueError):
+                return None
+        got = self._guard(self.session.listening, *slot)
         return None if got is FAIL else got
 
     def tune_title(self, tune) -> str:
+        """A recording or a loose rhythm in "Wat wil je horen?"."""
         return self.t("play_" + tune.kind, name=tune.name or self.t("noname"))
 
+    def choice_title(self, what) -> str:
+        """What is chosen, short, for the button on the bar: "Opname" or "Knop A2"."""
+        if isinstance(what, Button):
+            return self.t("play_button", bank=what.bank, n=what.number)
+        return self.t("play_short_" + what.kind)
+
+    def choice_line(self, what, tune) -> str:
+        """Under the song's name: "Refrein · tempo 104 · alleen de klanken"."""
+        t = self.t
+        out = [what.name] if isinstance(what, Button) and what.name else []
+        out.append(t("play_tempo", n=tune.tempo))
+        if tune.missing_rhythm:
+            out.append(t("play_only_sounds" if tune.kind == "button" else "play_no_band"))
+        return " \u00b7 ".join(out)
+
+    def button_lines(self, b) -> Tuple[str, str]:
+        """A button in "Wat wil je horen?": its name, and its rhythm and tempo."""
+        t = self.t
+        if not b.playable:
+            return str(b.number), t("panel_empty_button")
+        about = []
+        if b.style is not None:
+            about = [b.style.name or t("play_short_rhythm"), t("play_variation", n=b.variation + 1)]
+        elif b.rhythm is not None:
+            about = [t("play_in_keyboard", name=self.say(b.rhythm.label))]
+        if b.tempo:
+            about.append(t("play_tempo", n=b.tempo))
+        return "%d  %s" % (b.number, b.name or t("panel_no_name")), ", ".join(about)
+
     def tune_about(self, tune) -> str:
+        if tune.kind == "button":
+            return self.t("play_about_button_own", name=tune.rhythm) if tune.rhythm else self.t("play_about_button")
         if tune.kind == "rhythm":
             return self.t("play_about_rhythm", tempo=tune.tempo)
         about = self.t("play_about_recording", tempo=tune.tempo)
@@ -298,6 +337,8 @@ class SongDetails:
     def tune_warning(self, tune) -> str:
         if not tune.missing_rhythm:
             return ""
+        if tune.kind == "button":
+            return self.t("play_button_no_rhythm", name=tune.missing_rhythm)
         return self.t("play_no_rhythm", name=tune.missing_rhythm) if tune.missing_rhythm != "?" else self.t("play_no_rhythm_name")
 
     def voice_line(self, voice) -> Tuple[str, bool]:

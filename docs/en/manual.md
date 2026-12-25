@@ -443,13 +443,23 @@ of the Reg Banks, and also own rhythms, pads and own sounds if there are any. Se
 
 ### Playing a song on the computer
 
-Click a song and choose **Tools › Play song…** (also in **More…**, or right-click the song). You can listen to what
-has been recorded in the song, and to an own rhythm if it has one. If there is more than one, choose at the top what
-you want to hear. Click **Play**; the tick in front of an instrument silences it.
+![The bar to play songs, under the songs](img/12-afspelen.png)
 
-The computer plays the same kind of instrument as the keyboard, but it does not sound exactly the same. What is
-orange is not certain. If a recording uses a rhythm that is built into the keyboard, you hear no accompaniment: those
-notes are not on the card. If the song only holds settings, there is nothing to play.
+Under the songs is a bar to listen with. Click a song and click the round button with the triangle. While the song
+plays you can go on looking through the list. Click the round button again to stop.
+
+If the song was recorded, you hear **the recording**. If it holds no recording, you hear a **button of the
+keyboard**. A song remembers up to 24 buttons: 8 in bank A, 8 in bank B and 8 in bank C. Every button has its own
+rhythm, tempo and sounds. Click **The recording** or **Button A1** in the bar to choose something else.
+
+![Choosing what you want to hear](img/12b-wat-horen.png)
+
+You hear a button with a made-up melody, not with the song itself: first with the sound of Right hand 1, then with
+that of Right hand 2. The left hand plays the chords. If the rhythm of a button is in the keyboard itself, you only
+hear the sounds, because the notes of that rhythm are not on the card.
+
+Click **Instruments** to see what plays along. The tick in front of an instrument silences it. The computer plays the
+same kind of instrument as the keyboard, but it does not sound exactly the same. What is orange is not certain.
 
 ## 9. Something went wrong? Restoring a back-up
 

@@ -6,12 +6,13 @@ from array import array
 
 from helpers import gui_test
 from kn_songboek.core import CardSession, KN7Error, playback, synth
-from kn_songboek.formats import composer, container, rhythm, sqt
+from kn_songboek.formats import composer, container, rhythm, songdata, sqt
 from kn_songboek.gui.presenter import MainPresenter
 from kn_songboek.storage.memory import MemoryStorage
 
 from test_composer import MAIN, tcmp
 from test_presenter import FakeView
+from test_songdata import make_pmt
 from test_sqt import cell, record
 
 RIGHT = b"\x00\xb0\x10\x07\x64" + b"\x00\x90\x48\x50\x30\x00" + b"\x81" * 8 + b"\x82"
@@ -95,30 +96,89 @@ class RhythmTests(unittest.TestCase):
         self.assertTrue(all(0 <= e[0] <= t.length for e in t.events))
 
 
+def button(number=1, rhythm_=None, style=None, variation=0, sounds=(("R1", 73, 100), ("R2", 40, 90), ("L", 48, 80)), tempo=90):
+    return playback.Button("A", number, "KNOP", tempo, rhythm_, variation, style,
+                           [songdata.PartSound(p, n, 0, 32, v) for p, n, v in sounds])
+
+
+class ButtonTests(unittest.TestCase):
+    def test_own_rhythm_with_the_sounds_of_the_button(self):
+        style = composer.read_styles(tcmp({0: MAIN, 3: MAIN}))[0]
+        t = playback.button_tune(button(rhythm_=OWN, style=style, variation=1))
+        self.assertEqual((t.kind, t.tempo, t.rhythm, t.missing_rhythm, t.length), ("button", 90, "MY RHYTHM", "", 9 * 384))
+        self.assertEqual([(v.part, v.sound) for v in t.voices],
+                         [("style1", ""), ("style2", "Finger Bass"), ("R1", "Flute"), ("R2", "Violin"), ("L", "String Ensemble 1")])
+        self.assertEqual([k for _, k in notes(t, 1)], [36, 33, 41, 31] * 2)           # the bass follows C, Am, F, G
+        self.assertLess(max(n[0] for n in notes(t, 2)), 4 * 384)                      # first half RIGHT 1,
+        self.assertGreaterEqual(min(n[0] for n in notes(t, 3)), 4 * 384)              # second half RIGHT 2
+        self.assertTrue(t.voices[1].sure)
+        self.assertTrue(all(0 <= e[0] <= t.length for e in t.events))
+
+    def test_empty_variation_takes_another_and_is_not_sure(self):
+        style = composer.read_styles(tcmp({3: MAIN}))[0]
+        t = playback.button_tune(button(rhythm_=OWN, style=style, variation=3))
+        self.assertTrue(notes(t, 1))
+        self.assertFalse(t.voices[1].sure)
+
+    def test_rhythm_in_the_keyboard_gives_only_the_sounds(self):
+        t = playback.button_tune(button(rhythm_=BUILT_IN, sounds=(("R1", 73, 0), ("R2", 40, 90), ("L", 48, 0))))
+        self.assertEqual((t.rhythm, t.missing_rhythm, [v.part for v in t.voices]), ("", "16 Beat Rock", ["R2"]))
+        self.assertEqual((notes(t, 0)[0], notes(t, 0)[-1]), ((0, 76), (8 * 384, 72)))        # alone: the whole melody
+
+    def test_three_beats_in_a_bar(self):
+        waltz = composer.read_styles(tcmp({0: MAIN}, beats_per_bar=3))[0]
+        t = playback.button_tune(button(rhythm_=OWN, style=waltz))
+        self.assertEqual(t.length, 9 * 288)
+        self.assertEqual(len([n for n in notes(t, 4) if n[0] == 288]), 3)             # a new chord every three beats
+
+    def test_melodies_fill_their_bars(self):
+        for melody, beats in ((playback.MELODY_4, 4), (playback.MELODY_3, 3)):
+            self.assertEqual([sum(n for _, _, n in bar) for bar in melody], [beats] * 8)
+
+    def test_what_is_played_first(self):
+        style = composer.read_styles(tcmp({0: MAIN}))[0]
+        built_in, own, empty = button(1, BUILT_IN), button(2, OWN, style), button(3, sounds=())
+        self.assertFalse(empty.playable)
+        self.assertIs(playback.Listening([], [[empty, built_in, own]]).first, own)
+        self.assertIs(playback.Listening([], [[empty, built_in]]).first, built_in)
+        self.assertIsNone(playback.Listening([], [[empty]]).first)
+
+
 def card():
-    """Song 1: a recording; its buttons cannot be read, so its rhythm is shown. Song 2: settings only."""
+    """Song 1: a recording; its buttons cannot be read, so its rhythm is shown. Song 2: nothing. Song 3: damaged.
+    Song 4: buttons with a rhythm of the keyboard, and one own rhythm that no button uses."""
     st = MemoryStorage()
     s = CardSession.create(st)
     p1 = record(name=b"OPNAME", tracks={0: 1, 4: 2})
     sq = container.build_kd2(p1, cell(0, 0xFFFF, RIGHT) + cell(0, 0xFFFF, CHORDS))
     src = MemoryStorage({"a.SQT": sq, "a.CMP": container.build_kd(tcmp({0: MAIN})),
-                         "b.SQT": container.build_kd2(record(), b""), "c.SQT": b"stuk"})
+                         "b.SQT": container.build_kd2(record(), b""), "c.SQT": b"stuk",
+                         "d.PMT": container.build_kd(make_pmt())})
     s.import_song(src, {"SQT": "a.SQT", "CMP": "a.CMP"}, "MET OPNAME", 1)
     s.import_song(src, {"SQT": "b.SQT"}, "LEEG", 1)
     s.import_song(src, {"SQT": "c.SQT"}, "KAPOT", 1)
+    s.import_song(src, {"PMT": "d.PMT", "CMP": "a.CMP"}, "KNOPPEN", 1)
     s.save()
     return st
 
 
 class SessionTests(unittest.TestCase):
-    def test_tunes_of_a_song(self):
+    def test_what_a_song_holds(self):
         s = CardSession.open(card())
-        self.assertEqual([(t.kind, t.name) for t in s.tunes(1, 1)], [("recording", "OPNAME"), ("rhythm", "MY RHYTHM")])
-        self.assertEqual(s.tunes(1, 2), [])
-        with self.assertRaises(KN7Error):
-            s.tunes(1, 3)
-        with self.assertRaises(KN7Error):
-            s.tunes(1, 9)
+        got = s.listening(1, 1)
+        self.assertEqual([(t.kind, t.name) for t in got.tunes], [("recording", "OPNAME"), ("rhythm", "MY RHYTHM")])
+        self.assertEqual((got.first, got.banks), (got.tunes[0], []))
+        self.assertIsNone(s.listening(1, 2).first)
+        for song_ in (3, 9):
+            with self.assertRaises(KN7Error):
+                s.listening(1, song_)
+
+    def test_buttons_of_a_song(self):
+        got = CardSession.open(card()).listening(1, 4)
+        self.assertEqual((got.tunes, [len(b) for b in got.banks]), ([], [8, 8, 8]))
+        b = got.banks[1][2]
+        self.assertEqual((b.bank, b.number, b.name, b.tempo, b.variation, b.style), ("B", 3, "Memory 23", 122, 0, None))
+        self.assertIs(got.first, got.banks[0][0])
 
 
 @have_sound
@@ -147,7 +207,7 @@ class SynthTests(unittest.TestCase):
 @unittest.skipUnless(importlib.util.find_spec("PySide6.QtMultimedia") if importlib.util.find_spec("PySide6") else None,
                      "QtMultimedia not available")
 @have_sound
-class DialogTests(unittest.TestCase):
+class BarTests(unittest.TestCase):
     def setUp(self):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from PySide6.QtCore import QSettings
@@ -164,20 +224,81 @@ class DialogTests(unittest.TestCase):
         self.w.close()
         self.tmp.cleanup()
 
-    def test_window(self):
-        from kn_songboek.gui.player import PlayDialog, to_int16
-        d = PlayDialog(self.w, "MET OPNAME", self.w.presenter.tunes((1, 1)))
-        self.assertEqual([d.pick.itemText(i) for i in range(2)], ["Opname: OPNAME", "Eigen ritme: MY RHYTHM"])
-        self.assertEqual(len(d.boxes), 2)
-        self.assertTrue(d.boxes[0].text().startswith("Rechterhand 1 - "))
-        d.boxes[0].setChecked(False)
-        self.assertEqual(d.player.renderer.muted, {0})
-        d.pick.setCurrentIndex(1)
-        self.assertEqual([b.text() for b in d.boxes], ["Ritme, partij 1 - drums", "Ritme, partij 2 - Finger Bass"])
-        self.assertEqual(d.player.renderer.muted, set())
-        d.player.seek(1.0)
-        self.assertEqual(d.place.value(), 10)
-        d.reject()
+    def bar(self, row):
+        """The bar with this song chosen and read, with a stand-in for the loudspeaker."""
+        from kn_songboek.gui import player
+        made = player.Player
+
+        def silent(parent=None):
+            p = made(parent)
+            p._sink, p.has_output, p._float = FakeSink(), True, True
+            return p
+        player.Player = silent
+        self.addCleanup(setattr, player, "Player", made)
+        self.w.presenter.page = "organize"
+        self.w.show_page("organize")
+        self.w.songs.selectRow(row)
+        self.w.player_bar._read()
+        return self.w.player_bar
+
+    def test_bar_follows_the_list_and_stays_with_what_plays(self):
+        bar = self.bar(0)
+        self.assertEqual((bar.name, bar.pick._full), ("MET OPNAME", "De opname \u25be"))
+        self.assertIn("zonder begeleiding", bar._line)
+        bar.toggle()
+        self.assertTrue(bar.playing)
+        self.assertEqual(self.w.acts["play"].text(), "Stoppen")
+        self.w.songs.selectRow(3)                                          # looking on while it plays
+        self.assertEqual(bar.name, "MET OPNAME")
+        self.w.acts["play"].trigger()
+        self.assertEqual((bar.playing, bar.name, bar.tune), (False, "KNOPPEN", None))
+        self.w.songs.clearSelection()
+        self.assertFalse(bar.button.isEnabled())
+
+    def test_stop_keeps_the_place_of_the_same_song(self):
+        bar = self.bar(0)
+        bar.toggle()
+        bar.seek(1.0)
+        bar.toggle()
+        self.w.presenter.refresh()
+        self.assertEqual((bar.place.value(), bar.name), (10, "MET OPNAME"))
+
+    def test_choose_a_button_and_silence_an_instrument(self):
+        bar = self.bar(3)
+        self.assertEqual(bar.pick._full, "Knop A1 \u25be")
+        pop = bar.choices
+        pop.toggle()
+        self.assertEqual([b.text() for b in pop.bank_buttons], ["Bank A", "Bank B", "Bank C"])
+        pop.bank_buttons[1].click()
+        self.assertTrue(pop.buttons[2].text().startswith("3  Memory 23\n"))
+        self.assertIn("(in keyboard)", pop.buttons[2].toolTip())
+        pop.buttons[2].click()
+        self.assertEqual((bar.pick._full, bar.playing), ("Knop B3 \u25be", True))
+        self.assertIn("alleen de klanken", bar._line)
+        bar.instruments.toggle()
+        self.assertEqual([b.text() for b in bar.instruments.boxes][0], "Rechterhand 1 - Flute")
+        bar.instruments.boxes[0].setChecked(False)
+        self.assertEqual(bar.player.renderer.muted, {0})
+        bar.stop()
+
+    def test_silent_without_a_card_and_on_the_start_page(self):
+        bar = self.bar(0)
+        bar.toggle()
+        self.w.presenter.page = "start"
+        self.w.show_page("start")
+        self.assertFalse(bar.playing or bar.isVisibleTo(self.w.work_page))
+
+    def test_nothing_to_play_is_said(self):
+        from unittest import mock
+        bar = self.bar(1)
+        self.assertEqual(bar._line, "niets om af te spelen")
+        with mock.patch("kn_songboek.gui.player.QMessageBox.information") as said:
+            bar.toggle()
+        self.assertIn("niets om af te spelen", said.call_args[0][2])
+        self.assertFalse(bar.playing)
+
+    def test_samples_for_a_plain_loudspeaker(self):
+        from kn_songboek.gui.player import to_int16
         self.assertEqual(list(array("h", to_int16(array("f", [0.0, 1.0, -2.0]).tobytes()))), [0, 32767, -32767])
 
     def test_plays_to_the_end_on_a_loudspeaker(self):
@@ -253,11 +374,15 @@ class PresenterTests(unittest.TestCase):
             st, view = card(), FakeView()
             p = MainPresenter(view, opener=lambda path: CardSession.open(st), backup_dir=tmp)
             p.open_card("card")
-            rec, own = p.tunes((1, 1))
+            rec, own = p.listening((1, 1)).tunes
             self.assertIn("begeleiding", p.tune_warning(rec))
             self.assertEqual(p.tune_warning(own), "")
             self.assertEqual(p.voice_line(rec.voices[1]), ("Akkoorden voor de begeleiding", False))
             self.assertIn("Oranje", p.tune_note(own))
-            self.assertEqual(p.tunes((1, 2)), [])
-            self.assertIsNone(p.tunes((1, 3)))
+            b = p.listening((1, 4)).banks[0][0]
+            self.assertIn("melodie is verzonnen", p.tune_about(playback.button_tune(b)))
+            self.assertIn("in het keyboard", p.tune_warning(playback.button_tune(b)))
+            self.assertIsNone(p.listening((1, 3), quiet=True))
+            self.assertEqual(view.errors, [])
+            self.assertIsNone(p.listening((1, 3)))
             self.assertEqual(len(view.errors), 1)

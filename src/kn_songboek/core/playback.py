@@ -1,14 +1,17 @@
 """A song as something to listen to: notes with their time and instrument, read straight from the song's own
 files (no MIDI file in between). gui/player.py turns a Tune into sound.
 
-Two kinds of tunes:
+Three kinds of tunes:
 
 - A recording (.SQT): every track plays the sound the song gives it. A song recorded with the automatic
   accompaniment only holds the player's own notes and the chords; when its rhythm is one of the song's own
   (COMPOSER, .CMP), that rhythm is played along with those chords, as the keyboard does. The notes of a
   built-in rhythm are in the keyboard, not on the card: the tune then plays without (Tune.missing_rhythm).
-- An own rhythm (.CMP): intro, the four variations with a fill-in, and an ending, over the chords
-  C - Am - F - G.
+- A button (a panel memory, .PMT): its rhythm in its variation and tempo over the chords C - Am - F - G,
+  with a made-up melody that lets its sounds be heard: first RIGHT 1, then RIGHT 2, and LEFT holding the
+  chords. With a rhythm of the keyboard itself only the melody and the chords.
+- An own rhythm (.CMP) of a song whose buttons cannot be read: intro, the four variations with a fill-in,
+  and an ending, over the same chords.
 
 What is a guess is marked (Voice.sure): sounds outside the General MIDI banks, the drum keys that differ
 from General MIDI, and which variation a recording used."""
@@ -56,14 +59,14 @@ class Voice:
 
 @dataclass
 class Tune:
-    kind: str                        # "recording" or "rhythm"
+    kind: str                        # "recording", "button" or "rhythm"
     name: str
     tempo: int
     length: int                      # ticks
     voices: List[Voice] = field(default_factory=list)
     events: List[Event] = field(default_factory=list)
     missing_rhythm: str = ""         # the built-in or custom rhythm that cannot be played, "" when complete
-    rhythm: str = ""                 # own rhythm played along with a recording
+    rhythm: str = ""                 # own rhythm played along with a recording or a button
     _times: List[Tuple[int, float, int]] = field(default_factory=list, repr=False)
 
     def finish(self) -> "Tune":
@@ -84,6 +87,36 @@ class Tune:
     @property
     def duration(self) -> float:
         return self.seconds(self.length)
+
+
+@dataclass
+class Button:
+    """One registration button of a song (bank A, B, C; 1-8), as far as listening goes."""
+    bank: str
+    number: int
+    name: str
+    tempo: Optional[int] = None
+    rhythm: Optional[Rhythm] = None
+    variation: int = 0               # 0..3
+    style: Optional[composer.ComposerStyle] = None      # its rhythm when that is one of the song's own
+    sounds: List[songdata.PartSound] = field(default_factory=list)
+
+    @property
+    def playable(self) -> bool:
+        return self.style is not None or any(x.volume for x in self.sounds)
+
+
+@dataclass
+class Listening:
+    """What there is to listen to in one song."""
+    tunes: List[Tune] = field(default_factory=list)             # recordings; own rhythms without readable buttons
+    banks: List[List[Button]] = field(default_factory=list)
+
+    @property
+    def first(self) -> "Tune | Button | None":
+        """What to play when nothing was chosen: the recording, else the first button with an own rhythm."""
+        buttons = [b for bank in self.banks for b in bank if b.playable]
+        return next(iter(self.tunes + [b for b in buttons if b.style is not None] + buttons), None)
 
 
 # ------------------------------------------------------------------------------------------ chords
@@ -223,6 +256,77 @@ def rhythm_tune(style: composer.ComposerStyle, tempo: Optional[int] = None) -> T
         band.play(slot, begin, now, chord_at)
     tune.length = now
     return tune.finish()
+
+
+# ------------------------------------------------------------------------------------------ button
+# A made-up melody of eight bars over DEMO_CHORDS twice, and a last note: (beat, key, beats) per bar.
+MELODY_4 = (((0, 76, 1.5), (1.5, 74, .5), (2, 72, 1), (3, 67, 1)), ((0, 69, 1), (1, 72, 1), (2, 76, 2)),
+            ((0, 77, 1.5), (1.5, 76, .5), (2, 72, 1), (3, 69, 1)), ((0, 71, 1), (1, 74, 1), (2, 79, 2)),
+            ((0, 76, 1), (1, 79, 1), (2, 84, 1.5), (3.5, 79, .5)), ((0, 81, 1), (1, 76, 1), (2, 72, 2)),
+            ((0, 81, 1), (1, 79, 1), (2, 77, 1), (3, 74, 1)), ((0, 74, 1), (1, 71, 1), (2, 79, 2)))
+MELODY_3 = (((0, 76, 2), (2, 72, 1)), ((0, 69, 1), (1, 72, 1), (2, 76, 1)), ((0, 77, 2), (2, 72, 1)),
+            ((0, 71, 1), (1, 74, 1), (2, 79, 1)), ((0, 76, 1), (1, 79, 1), (2, 84, 1)), ((0, 81, 2), (2, 76, 1)),
+            ((0, 81, 1), (1, 79, 1), (2, 77, 1)), ((0, 74, 2), (2, 71, 1)))
+LAST_NOTE = 72
+HELD_CHORDS = {(0, ""): (52, 55, 60), (9, "m"): (52, 57, 60), (5, ""): (53, 57, 60), (7, ""): (50, 55, 59)}
+
+
+def button_tune(b: Button) -> Tune:
+    """What a button sounds like: see the top of this file."""
+    tune = Tune("button", b.name, b.tempo or DEFAULT_TEMPO, 0)
+    beats = (b.rhythm.beats if b.rhythm is not None else None) or 4
+    slot, sure = composer.MAIN_SLOTS[b.variation], True
+    patterns = {p.slot: p for p in b.style.patterns} if b.style is not None else {}
+    if patterns and slot not in patterns:                # an empty variation: the first one that has notes
+        slot, sure = next((x for x in composer.MAIN_SLOTS if x in patterns), min(patterns)), False
+    if patterns:
+        beats = patterns[slot].beats_per_bar
+    bar = (beats if beats >= 3 else 4) * TICKS_PER_BEAT  # a chord and a bar of melody last at least 3 beats
+    end = len(MELODY_4) * bar
+
+    def chord_at(tick: int) -> Chord:
+        return DEMO_CHORDS[tick // bar % len(DEMO_CHORDS)]
+
+    if patterns:
+        assert b.style is not None
+        tune.rhythm = b.style.name
+        band = _Band(tune, b.style)
+        for start in range(0, end, max(1, patterns[slot].beats) * TICKS_PER_BEAT):
+            band.play(slot, start, end, chord_at)
+        for v in band.voice.values():
+            tune.voices[v].sure &= sure
+    elif b.rhythm is not None:
+        tune.missing_rhythm = str(b.rhythm.label)
+    _melody(tune, {x.part: x for x in b.sounds if x.volume}, bar, end, chord_at)
+    tune.length = end + bar
+    return tune.finish()
+
+
+def _melody(tune: Tune, sounds: Dict[str, songdata.PartSound], bar: int, end: int,
+            chord_at: Callable[[int], Chord]) -> None:
+    """The right hand: RIGHT 1 plays the first half, RIGHT 2 the second (one of them alone: all of it); the
+    left hand holds the chords. A part whose volume is 0 is silent on the keyboard too."""
+    lines: Dict[str, List[Tuple[int, int, int, int]]] = {"R1": [], "R2": [], "L": []}      # tick, key, ticks, velocity
+    melody = MELODY_3 if bar == 3 * TICKS_PER_BEAT else MELODY_4
+    right = [x for x in ("R1", "R2") if x in sounds]
+    if right:
+        for i, notes in enumerate(melody):
+            part = right[i * len(right) // len(melody)]
+            lines[part] += [(i * bar + int(at * TICKS_PER_BEAT), key, int(n * TICKS_PER_BEAT) - 6, 96) for at, key, n in notes]
+        lines[right[-1]].append((end, LAST_NOTE, bar - 6, 96))
+    if "L" in sounds:
+        for start in range(0, end + bar, bar):
+            lines["L"] += [(start, key, bar - 6, 64) for key in HELD_CHORDS[chord_at(start)]]
+    for part, line in lines.items():
+        if not line:
+            continue
+        ps, v = sounds[part], len(tune.voices)
+        drums = ps.msb in DRUM_MSB
+        name, sure = ("", False) if drums else _sound(ps.program, ps.msb)
+        tune.voices.append(Voice(part, name, drums, sure, notes=len(line)))
+        tune.events += [_ev(0, "program", v, ps.program, drums), _ev(0, "control", v, 7, ps.volume)]
+        for tick, key, ticks, velocity in line:
+            tune.events += [_ev(tick, "on", v, key, velocity), _ev(tick + ticks, "off", v, key)]
 
 
 # --------------------------------------------------------------------------------------- recording

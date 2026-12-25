@@ -106,7 +106,13 @@ def main(out, lang="nl"):
     w.open_path(card)                                      # "Kaart bekijken en ordenen"
     w.folders.setCurrentRow(0)
     w.songs.selectRow(1)
+    bar = w.player_bar
+    bar._read()                                            # not a moment later, as when someone looks through the list
     shot(w, out, "3-kaart.png")
+    shot(bar, out, "12-afspelen.png")
+    bar.choices.toggle()
+    shot(bar.choices, out, "12b-wat-horen.png")
+    bar.choices.close()
 
     f = w.folders
     f._dragging_folder = True

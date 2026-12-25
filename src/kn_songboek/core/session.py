@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple
 
 from ..formats import layout
 from ..formats.inf import (FILE_TYPES, INFError, MusicDatabase, N_FOLDERS, N_PLAYLISTS, N_SONGS,
@@ -21,6 +21,9 @@ from ..formats.inf import (FILE_TYPES, INFError, MusicDatabase, N_FOLDERS, N_PLA
 from ..storage.base import Storage
 from .errors import InvalidName, KN7Error, NoDatabase, NothingToUndo, SlotError, Text
 from .views import FolderView, Issue, SongView
+
+if TYPE_CHECKING:
+    from .playback import Listening
 
 log = logging.getLogger("kn_songboek")
 
@@ -290,9 +293,9 @@ class CardSession:
         out.update(self._song_contents(files, st))
         return out
 
-    def tunes(self, folder: int, song: int) -> list:
-        """What there is to listen to in this song (core/playback.Tune): its recordings, then its own rhythms
-        that a button uses, at that button's tempo (a song always stores three, often unused ones). Empty: nothing."""
+    def listening(self, folder: int, song: int) -> "Listening":
+        """What there is to listen to in this song: its recordings and its buttons. When the buttons cannot
+        be read, its own rhythms instead."""
         from ..formats import composer, container, sqt
         from ..formats.rhythm import SOURCE_MEMORY, decode
         from . import playback
@@ -315,18 +318,25 @@ class CardSession:
         recorded = read("SQT", lambda q: sqt.read_songs(q[0], q[1] if len(q) > 1 else b"")) or []
         cmp = read("CMP", lambda q: q[0])
         styles = [x for x in read("CMP", lambda q: composer.read_styles(q[0])) or [] if x.patterns]
-        out = []
+        out = playback.Listening()
         for r in recorded:
             if r.notes:
                 r.name = r.name or s.name
-                out.append(playback.recording_tune(r, decode(r.rhythm_id, cmp) if r.rhythm_id is not None else None, styles))
-        used: Dict[int, Optional[int]] = {}
-        banks = self.panel_banks(folder, song)
-        for m in [m for b in banks for m in b.memories]:
-            if m.rhythm is not None and (m.rhythm >> 20) & 7 == SOURCE_MEMORY:
-                used.setdefault((m.rhythm & 0xFFFFF) + 1, m.tempo)
-        shown = [x for x in styles if x.number in used or not banks]      # no readable buttons: show them all
-        return out + [playback.rhythm_tune(x, used.get(x.number)) for x in shown]
+                out.tunes.append(playback.recording_tune(r, decode(r.rhythm_id, cmp) if r.rhythm_id is not None else None,
+                                                         styles))
+        for b in self.panel_banks(folder, song):
+            row = []
+            for m in b.memories:
+                rhythm = decode(m.rhythm, cmp) if m.rhythm is not None else None
+                own = rhythm is not None and rhythm.source == SOURCE_MEMORY
+                row.append(playback.Button(
+                    b.label or str(b.number), m.number, m.name, m.tempo, rhythm,
+                    next((x["value"] for x in m.settings if x["key"] == "variation"), 0),
+                    composer.find_style(styles, rhythm.number + 1) if own and rhythm is not None else None, m.sounds))
+            out.banks.append(row)
+        if not out.banks:
+            out.tunes += [playback.rhythm_tune(x) for x in styles]
+        return out
 
     def set_titles(self, folder: int, song: int) -> List[str]:
         """The songs a diskette's full set holds panel memories for ("Annie's Song", ...); empty for an

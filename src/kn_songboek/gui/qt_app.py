@@ -82,6 +82,7 @@ from .info_panel import (  # noqa: F401  (also imported from here by tests and t
     InfoPanel)
 from .widgets import (  # noqa: F401  (also imported from here by tests and tools)
     BusyBar, ButtonRow, ClickLabel, EmptySlotDelegate, FavoriteTable, FolderList, GripSplitter, LibraryPanel, PanelHead, MIME, MIME_FOLDER, MIME_LIB, MIME_OTHER, OtherSongTable, ShrinkButton, SongListWidget, SongTable, TaskButton, Toast, _Worker, _encode, fit_columns_once, gap, get_name, manual_chapters, name_field, user_columns, volume_field, wants_move)
+from .player import PlayerBar
 from .presenter import Actions, FolderRow, MainPresenter, SongRow
 
 
@@ -190,6 +191,9 @@ class MainWindow(QMainWindow):
         wl2.addWidget(self._build_lock_bar())
         wl2.addWidget(self._build_draft_bar())
         wl2.addWidget(self.main_split, 1)
+        self.player_bar = PlayerBar(self)
+        self.player_bar.changed.connect(self._song_acts)
+        wl2.addWidget(self.player_bar)
         self.pages = QStackedWidget(self)
         self.pages.addWidget(self.start_page)
         self.pages.addWidget(self.work_page)
@@ -408,6 +412,20 @@ class MainWindow(QMainWindow):
                 info = None
         self.info.show_info(info, self.selected_slots()[0] if info is not None else None)
         self._update_fav_put()
+        self._follow_player()
+
+    def _follow_player(self) -> None:
+        """Tell the bar at the bottom (gui/player.py) which song is chosen; without a card it is gone."""
+        s, slots = self.presenter.session, self.selected_slots()
+        here = s is not None and self.presenter.page != "start"
+        self.player_bar.setVisible(here)
+        song = s.db.song(slots[0][0] - 1, slots[0][1] - 1) if s is not None and here and len(slots) == 1 else None
+        if song is not None and song.used:
+            self.player_bar.follow((id(s), slots[0], song.base, song.types, song.name), slots[0], song.name)
+        else:
+            self.player_bar.follow(None, None, "")
+        if not here:
+            self.player_bar.stop()
 
     def _update_fav_put(self) -> None:
         """The button says which song goes on which button: "Zet DANSEN op knop 3"."""
@@ -502,6 +520,7 @@ class MainWindow(QMainWindow):
         """A picture next to the words where it helps to find a button again (see gui/icons.py).
         Drawn in the text colour, so again after the system switches between light and dark."""
         c = style.colours()
+        self.player_bar.retranslate()
         for key, b in self.task_buttons.items():
             b.set_picture(self.TASK_ICONS.get(key, "card"))     # in the task's colour, light or dark
         self.show_library_summary()                              # its numbers are coloured too
@@ -660,6 +679,7 @@ class MainWindow(QMainWindow):
         self.songs.fit_name()
         if page != "start":                                 # a new card is all empty folders: show them all
             self.folders.set_show_empty(page == "compose")
+        self._follow_player()
         self._save_splits()
         if page == "compose":
             self.split.default_sizes = [210, 420, 230]
@@ -940,7 +960,7 @@ class MainWindow(QMainWindow):
             ("new_folder", "Ctrl+Shift+N", self._new_folder),
             ("rename_folder", "Shift+F2", self._rename_folder),
             ("check", None, self._check), ("repair", None, p.repair), ("check_card", "Ctrl+K", self._check_card),
-            ("duplicates", None, self._duplicates), ("play", None, self._play),
+            ("duplicates", None, self._duplicates), ("play", None, lambda: self.player_bar.toggle()),
             ("open_other", "Ctrl+Shift+O", self._open_other), ("close_other", None, p.close_other),
             ("lists", "Ctrl+L", lambda: None), ("history", None, lambda: None),     # on/off, see below
             ("library", "Ctrl+Shift+L", self._toggle_library), ("start", QKeySequence.Back, self.go_start),
@@ -1062,6 +1082,7 @@ class MainWindow(QMainWindow):
         self.empty_hint.setText(t("folder_empty_hint"))
         self.folders.apply_folding()
         self.library_panel.retranslate(t)
+        self.player_bar.retranslate()
         self.card_head.set_text(t("card_head"), t("card_head_info"))
         self.welcome_text.setText(t("welcome"))
         self.start_title.setText(t("start_question"))
@@ -1417,7 +1438,8 @@ class MainWindow(QMainWindow):
         for key in ("move", "copy", "delete"):
             self.acts[key].setEnabled(n > 0)
         self.acts["rename"].setEnabled(n == 1)
-        self.acts["play"].setEnabled(n == 1)
+        self.acts["play"].setEnabled(n == 1 or self.player_bar.playing)
+        self.acts["play"].setText(self.presenter.t("play_stop" if self.player_bar.playing else "act.play"))
         self.acts["rename_folder"].setEnabled(on and self.presenter.folder is not None)
         for key in ("find", "new_folder"):
             self.acts[key].setEnabled(on)
@@ -1426,7 +1448,7 @@ class MainWindow(QMainWindow):
     def set_actions(self, a: Actions) -> None:
         t = self.presenter.t
         for key in ("backups", "export", "rename", "rename_folder", "move", "copy",
-                    "delete", "check", "repair", "check_card", "open_other", "close_other", "lists", "duplicates", "play"):
+                    "delete", "check", "repair", "check_card", "open_other", "close_other", "lists", "duplicates"):
             self.acts[key].setEnabled(a.card)
         self._export_acts()
         for key in ("check", "repair", "check_card"):      # a new card is not on a card yet: nothing to check
@@ -1592,29 +1614,6 @@ class MainWindow(QMainWindow):
             return
         DuplicatesDialog(self, rows).exec()
 
-    def _play(self) -> None:
-        """Extra › Song afspelen: listen to the selected song's recording or own rhythm (gui/player.py)."""
-        p, t = self.presenter, self.presenter.t
-        slots = self.selected_slots()
-        if len(slots) != 1 or p.session is None:
-            return
-        from . import player
-        tunes = p.tunes(slots[0])
-        if tunes is None:
-            return
-        name = p.session.db.song(slots[0][0] - 1, slots[0][1] - 1).name
-        if not tunes:
-            QMessageBox.information(self, t("play_title"), t("play_nothing", name=name))
-        elif not player.available():
-            QMessageBox.information(self, t("play_title"), t("play_not_installed"))
-        else:
-            QApplication.setOverrideCursor(Qt.WaitCursor)       # the first time the instruments are read
-            try:
-                dlg = player.PlayDialog(self, name, tunes)
-            finally:
-                QApplication.restoreOverrideCursor()
-            dlg.exec()
-
     def _copy_library(self):
         """Meer… › Kopie van de bibliotheek maken: choose the USB stick or disk, then copy with checks."""
         p, t = self.presenter, self.presenter.t
@@ -1683,12 +1682,14 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, ev):
         if getattr(self, "_rebuilt", False):            # a new window took over (rebuild): nothing is lost
+            self.player_bar.stop()
             ev.accept()
             return
         s = self.presenter.session
         if s and (s.dirty or self.presenter.composing) and not self.confirm(self.presenter.t("confirm_quit")):
             ev.ignore()
             return
+        self.player_bar.stop()
         self.presenter.forget_draft()                   # quitting on purpose: nothing to bring back next time
         self._keep_layout()
         ev.accept()

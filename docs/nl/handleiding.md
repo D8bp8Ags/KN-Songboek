@@ -449,13 +449,23 @@ knoppen van de Reg Banks, en ook eigen ritmes, pads en eigen klanken als die er 
 
 ### Een song afspelen op de computer
 
-Klik op een song en kies **Extra › Song afspelen…** (ook via **Meer…** of rechtsklik op de song). Je kunt luisteren
-naar wat er in de song is ingespeeld, en naar een eigen ritme als dat erin zit. Zitten er meer dingen in, dan kies
-je bovenin wat je wilt horen. Klik op **Afspelen**; met het vinkje voor een instrument zet je het stil.
+![De balk om songs af te spelen, onder de songs](img/12-afspelen.png)
 
-De computer speelt hetzelfde soort instrument als het keyboard, maar het klinkt niet precies zo. Wat oranje is, is
-niet zeker. Gebruikt een opname een ritme dat in het keyboard zelf zit, dan hoor je geen begeleiding: die noten
-staan niet op de kaart. Zitten er alleen instellingen in de song, dan is er niets om af te spelen.
+Onder de songs zit een balk om te luisteren. Klik een song aan en klik op de ronde knop met het driehoekje. Terwijl
+de song speelt, kun je gewoon verder kijken in de lijst. Klik nog eens op de ronde knop om te stoppen.
+
+Is het nummer ingespeeld, dan hoor je **de opname**. Zit er geen opname in, dan hoor je een **knop van het
+keyboard**. Een song onthoudt tot 24 knoppen: 8 in bank A, 8 in bank B en 8 in bank C. Elke knop heeft een eigen
+ritme, een tempo en klanken. Klik op **De opname** of **Knop A1** in de balk om iets anders te kiezen.
+
+![Kiezen wat je wilt horen](img/12b-wat-horen.png)
+
+Een knop hoor je met een verzonnen melodie, niet met het nummer zelf: eerst met de klank van Rechterhand 1, dan met
+die van Rechterhand 2. De linkerhand speelt de akkoorden. Zit het ritme van een knop in het keyboard zelf, dan hoor je
+alleen de klanken, want de noten van dat ritme staan niet op de kaart.
+
+Klik op **Instrumenten** om te zien wat er meespeelt. Met het vinkje ervoor zet je een instrument stil. De computer
+speelt hetzelfde soort instrument als het keyboard, maar het klinkt niet precies zo. Wat oranje is, is niet zeker.
 
 ## 9. Iets misgegaan? Een back-up terugzetten
 
