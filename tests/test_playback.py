@@ -132,6 +132,13 @@ class ButtonTests(unittest.TestCase):
         self.assertEqual(t.length, 9 * 288)
         self.assertEqual(len([n for n in notes(t, 4) if n[0] == 288]), 3)             # a new chord every three beats
 
+    def test_instruments_in_a_rhythm(self):
+        style = composer.read_styles(tcmp({0: MAIN}))[0]
+        self.assertEqual([(v.part, v.sound, v.drums, v.sure) for v, _ in playback.rhythm_parts(style, 0)],
+                         [("style1", "", True, False), ("style2", "Finger Bass", False, True)])
+        self.assertEqual([v.sure for v, _ in playback.rhythm_parts(style, 2)], [False, False])      # another variation
+        self.assertEqual(playback.rhythm_parts(composer.ComposerStyle(1, "", []), 0), [])
+
     def test_drums_of_a_rhythm(self):
         """Key 111 is a cowbell and key 0 silent, but not in the effects kit."""
         beat = b"\xf4\x00\x90\x6f\x64\x08\x00\x00\x90\x00\x64\x08\x00\x00\xf4\xf4\xf4\xf5"
@@ -332,6 +339,23 @@ class BarTests(unittest.TestCase):
             bar.toggle()
         self.assertIn("niets om af te spelen", said.call_args[0][2])
         self.assertFalse(bar.playing)
+
+    def test_instruments_of_the_rhythm_in_the_info_panel(self):
+        """At the button, under the left hand, in the same words as under Instrumenten; in the list only when
+        the button is folded open. A button with a rhythm of the keyboard has none."""
+        self.bar(3)
+        info, p = self.w.info, self.w.presenter
+        d = p.song_panel((1, 4))
+        self.assertEqual(d["banks"][0]["memories"][0]["band"], [])
+        m = dict(d["banks"][0]["memories"][0])
+        style = composer.read_styles(tcmp({0: MAIN}))[0]
+        m["band"] = [(*p.voice_words(v), n) for v, n in playback.rhythm_parts(style, 0)]
+        html, unsure = info._memory_html(m, 0)
+        self.assertLess(html.index("Linkerhand"), html.index("Ritme, partij 1"))
+        self.assertIn("Finger Bass", html)
+        self.assertTrue(unsure)
+        self.assertNotIn("Ritme, partij", info._memory_html(m, 0, link="mem:0:0")[0])
+        self.assertIn("Ritme, partij 2", info._memory_html(m, 0, link="mem:0:0", unfolded=True)[0])
 
     def test_samples_for_a_plain_loudspeaker(self):
         from kn_songboek.gui.player import to_int16

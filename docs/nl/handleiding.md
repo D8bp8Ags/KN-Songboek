@@ -116,7 +116,8 @@ dicht te klappen.
 Onder **Registraties** zie je de knoppen van het paneel (de Reg Banks). Je kunt kiezen hoe je ze ziet:
 
 - **Knoppen**: kies een bank (A, B of C) en je ziet de 8 knoppen, net als op het keyboard. Klik op een knop
-  en je ziet het ritme, het tempo, de akkoorden en de klanken. Een grijze letter is een lege bank.
+  en je ziet het ritme, het tempo, de akkoorden en de klanken. Gebruikt de knop een eigen ritme van de song?
+  Dan zie je ook welke instrumenten in dat ritme spelen. Een grijze letter is een lege bank.
 - **Lijst**: alle banken onder elkaar. Dat is handig om banken met elkaar te vergelijken. Klik op ▸ bij een
   knop om de instellingen te zien.
 

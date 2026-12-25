@@ -39,7 +39,7 @@ TEXTS = {
     "pan_centre": ("midden", "centre"),
     "pan_left": ("L", "L"),
     "pan_right": ("R", "R"),
-    "panel_unsure_legend": ("Oranje = de plek in het bestand is bekend, wat het getal precies betekent nog niet.", "Orange = where it is in the file is known, what the number means is not yet."),
+    "panel_unsure_legend": ("Oranje = nog niet zeker of dit precies zo is op het keyboard.", "Orange = not sure yet that this is exactly so on the keyboard."),
     "grp_style": ("Begeleiding", "Accompaniment"),
     "grp_keys": ("Klavier", "Keyboard"),
     "grp_volumes": ("Volumes van begeleiding en pads", "Accompaniment and pad volumes"),

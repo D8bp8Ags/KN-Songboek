@@ -3,11 +3,13 @@ the facts used in the panel, the export and the PDF (song_facts, song_info), and
 words. A part of MainPresenter (it inherits SongDetails); kept apart only to keep presenter.py readable."""
 from __future__ import annotations
 
+import logging
 from typing import Dict, List, Optional, Tuple
 
 from ..core import KN7Error
-from ..core.playback import Button
-from ..formats import songdata
+from ..core.playback import Button, rhythm_parts
+from ..formats import composer, songdata
+from ..formats.rhythm import SOURCE_MEMORY, decode
 from .i18n import has_key, size_text
 
 Slot = Tuple[int, int]          # (folder, song)
@@ -61,7 +63,11 @@ class SongDetails:
         except (KN7Error, OSError, ValueError, KeyError):
             return None
         cmp = self._cmp_part(d)
-        banks = [self._panel_bank(b, cmp) for b in d.get("panel_memories", [])]
+        try:
+            own_rhythms = composer.read_styles(cmp) if cmp else []
+        except ValueError:                           # only costs the instruments in the rhythm
+            own_rhythms = []
+        banks = [self._panel_bank(b, cmp, own_rhythms) for b in d.get("panel_memories", [])]
         saved = ("" if not banks else t("saved_all", n=len(banks)) if len(banks) > songdata.SONG_BANKS
                  else t("saved_three"))
         styles = [(x["number"], x["name"] or t("noname"), [v for v in x["variations"] if v]) for x in d.get("styles", [])]
@@ -96,32 +102,35 @@ class SongDetails:
         except Exception:                            # only costs MEMORY rhythm names
             return None
 
-    def _panel_bank(self, b, cmp) -> Dict[str, object]:
-        mems = [self._panel_memory(m, cmp) for m in b["memories"]]
+    def _panel_bank(self, b, cmp, own_rhythms) -> Dict[str, object]:
+        mems = [self._panel_memory(m, cmp, own_rhythms) for m in b["memories"]]
         return {"label": b.get("label") or str(b["number"]), "name": b["name"],
                 "used": sum(1 for m in mems if m["filled"]),          # a button without a name still has settings
                 "named": sum(1 for m in mems if m["name"]), "memories": mems}
 
-    def _panel_memory(self, m, cmp) -> Dict[str, object]:
-        from ..formats.rhythm import decode
+    def _panel_memory(self, m, cmp, own_rhythms) -> Dict[str, object]:
         t = self.t
         sounds = []
         for x in m.get("sounds") or []:
             ps = songdata.PartSound(**x)
             kind = songdata.sound_kind(ps) or t("sound_bank", msb=ps.msb, lsb=ps.lsb, n=ps.program + 1)
             sounds.append((ps.part, t("part_long_" + ps.part), kind, ps.volume))
-        rhythm = ""
+        rhythm, band = "", []                        # band: the instruments in one of the song's own rhythms
         if m.get("rhythm"):
             try:
-                rhythm = self.say(decode(m["rhythm"], cmp).label)
+                r = decode(m["rhythm"], cmp)
+                rhythm = self.say(r.label)
+                own = composer.find_style(own_rhythms, r.number + 1) if r.source == SOURCE_MEMORY else None
+                variation = next((x["value"] for x in m.get("settings") or [] if x["key"] == "variation"), 0)
+                band = [(*self.voice_words(v), volume) for v, volume in rhythm_parts(own, variation)] if own else []
             except Exception:
-                rhythm = ""
+                logging.getLogger(__name__).debug("rhythm of a button not readable", exc_info=True)
         return {"number": m["number"], "name": m["name"], "tempo": m["tempo"], "rhythm": rhythm,
                 "filled": bool(m["name"] or m.get("rhythm") or m.get("sounds") or m["tempo"]),
                 "settings": self.settings_groups(m.get("settings") or []),
                 "basic": self.settings_groups(m.get("settings") or [], basic=True),
                 "chord": t("chord_%d" % m["chord"]) if m.get("chord") in songdata.CHORD_MODES else "",
-                "sounds": sounds}
+                "sounds": sounds, "band": band}
 
     def song_facts(self, slot: Slot, details=None, all_banks=None) -> Dict[str, str]:
         """What the song files say, as {field: text}: rhythm, meter, tempo, model, recorded, chord, banks,
@@ -341,18 +350,23 @@ class SongDetails:
             return self.t("play_button_no_rhythm", name=tune.missing_rhythm)
         return self.t("play_no_rhythm", name=tune.missing_rhythm) if tune.missing_rhythm != "?" else self.t("play_no_rhythm_name")
 
-    def voice_line(self, voice) -> Tuple[str, bool]:
-        """A track in words, and whether it is sure: ("Linkerhand - Clean Guitar", True)."""
+    def voice_words(self, voice) -> Tuple[str, str, bool]:
+        """An instrument in words, and whether it is sure: ("Linkerhand", "Clean Guitar", True)."""
         t = self.t
-        if voice.chords:
-            return t("play_chords"), False
         if voice.part in ("R1", "R2", "L"):
             part = t("part_long_" + voice.part)
         elif voice.part.startswith("style"):
             part = t("play_rhythm_part", n=voice.part[5:])
         else:
             part = t("play_part", n=voice.part)
-        return "%s - %s" % (part, t("play_drums") if voice.drums else voice.sound), voice.sure
+        return part, t("play_drums") if voice.drums else voice.sound, voice.sure
+
+    def voice_line(self, voice) -> Tuple[str, bool]:
+        """A track on one line, and whether it is sure: ("Linkerhand - Clean Guitar", True)."""
+        if voice.chords:
+            return self.t("play_chords"), False
+        part, sound, sure = self.voice_words(voice)
+        return "%s - %s" % (part, sound), sure
 
     def tune_note(self, tune) -> str:
         note = self.t("play_note")

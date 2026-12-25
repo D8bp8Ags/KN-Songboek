@@ -281,28 +281,46 @@ LAST_NOTE = 72
 HELD_CHORDS = {(0, ""): (52, 55, 60), (9, "m"): (52, 57, 60), (5, ""): (53, 57, 60), (7, ""): (50, 55, 59)}
 
 
+def _main_pattern(style: composer.ComposerStyle, variation: int) -> Tuple[Optional[composer.Pattern], bool]:
+    """The pattern of this variation, and True; when that one is empty the first that has notes, and False."""
+    patterns = {p.slot: p for p in style.patterns}
+    slot = composer.MAIN_SLOTS[variation]
+    if slot in patterns:
+        return patterns[slot], True
+    return next((patterns[x] for x in (*composer.MAIN_SLOTS, *sorted(patterns)) if x in patterns), None), False
+
+
+def rhythm_parts(style: composer.ComposerStyle, variation: int) -> List[Tuple[Voice, int]]:
+    """The instruments that play in this variation of an own rhythm, each with its volume."""
+    pattern, sure = _main_pattern(style, variation)
+    if pattern is None:
+        return []
+    band = _Band(Tune("rhythm", style.name, DEFAULT_TEMPO, 0), style)
+    parts = sorted({part for _, part, _, velocity, _ in composer.iter_notes(pattern) if velocity and part < len(pattern.parts)})
+    out = [(band.tune.voices[band._voice(part, pattern.parts[part])], pattern.parts[part].volume) for part in parts]
+    for voice, _ in out:
+        voice.sure &= sure
+    return out
+
+
 def button_tune(b: Button) -> Tune:
     """What a button sounds like: see the top of this file."""
     tune = Tune("button", b.name, b.tempo or DEFAULT_TEMPO, 0)
     beats = (b.rhythm.beats if b.rhythm is not None else None) or 4
-    slot, sure = composer.MAIN_SLOTS[b.variation], True
-    patterns = {p.slot: p for p in b.style.patterns} if b.style is not None else {}
-    if patterns and slot not in patterns:                # an empty variation: the first one that has notes
-        slot, sure = next((x for x in composer.MAIN_SLOTS if x in patterns), min(patterns)), False
-    if patterns:
-        beats = patterns[slot].beats_per_bar
+    pattern, sure = _main_pattern(b.style, b.variation) if b.style is not None else (None, True)
+    if pattern is not None:
+        beats = pattern.beats_per_bar
     bar = (beats if beats >= 3 else 4) * TICKS_PER_BEAT  # a chord and a bar of melody last at least 3 beats
     end = len(MELODY_4) * bar
 
     def chord_at(tick: int) -> Chord:
         return DEMO_CHORDS[tick // bar % len(DEMO_CHORDS)]
 
-    if patterns:
-        assert b.style is not None
+    if pattern is not None and b.style is not None:
         tune.rhythm = b.style.name
         band = _Band(tune, b.style)
-        for start in range(0, end, max(1, patterns[slot].beats) * TICKS_PER_BEAT):
-            band.play(slot, start, end, chord_at)
+        for start in range(0, end, max(1, pattern.beats) * TICKS_PER_BEAT):
+            band.play(pattern.slot, start, end, chord_at)
         for v in band.voice.values():
             tune.voices[v].sure &= sure
     elif b.rhythm is not None:

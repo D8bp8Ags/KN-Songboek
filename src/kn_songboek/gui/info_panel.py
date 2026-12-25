@@ -582,8 +582,11 @@ class InfoPanel(QFrame):
                 (t("info_chord"), m["chord"])]
         rows += [(long, "%s <span style='color:%s'>· %s</span>" % (escape(kind), c["muted"], t("panel_volume", v=v)))
                  for _p, long, kind, v in m["sounds"]]
+        band = m.get("band") or [] if not link or unfolded else []       # the instruments in an own rhythm
+        rows += [(part, "<span style='color:%s'>%s</span> <span style='color:%s'>· %s</span>" % (
+            c["text"] if sure else c["warn"], escape(kind), c["muted"], t("panel_volume", v=v))) for part, kind, sure, v in band]
         groups = [] if link and not unfolded else (m.get("settings" if self.detailed else "basic") or [])
-        unsure = any(not sure for _g, items in groups for _l, _v, sure in items)
+        unsure = any(not sure for _g, items in groups for _l, _v, sure in items) or any(not x[2] for x in band)
         more = "".join(
             "<div style='margin-top:6px'><b>%s</b></div><div>%s</div>" % (escape(head), " &nbsp;·&nbsp; ".join(
                 "<span style='color:%s'>%s</span>&nbsp;<span style='color:%s'>%s</span>" % (

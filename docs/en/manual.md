@@ -118,7 +118,8 @@ shut.
 Under **Registrations** you see the panel's buttons (the Reg Banks). You can choose how you see them:
 
 - **Buttons**: choose a bank (A, B or C) and you see the 8 buttons, just like on the keyboard. Click a button and
-  you see the rhythm, the tempo, the chords and the sounds. A grey letter is an empty bank.
+  you see the rhythm, the tempo, the chords and the sounds. Does the button use one of the song's own rhythms?
+  Then you also see which instruments play in that rhythm. A grey letter is an empty bank.
 - **List**: all banks below each other. That is handy for comparing banks. Click ▸ next to a button to see its
   settings.
 
